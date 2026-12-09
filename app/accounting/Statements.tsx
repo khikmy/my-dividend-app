@@ -1,6 +1,6 @@
 'use client';
 
-import { JournalRow, Statements, yen } from '@/lib/accounting';
+import { JournalRow, Statements, buildStatements, yearOf, yen } from '@/lib/accounting';
 import IncomeTrend from './IncomeTrend';
 
 type Line = { name: string; amount: number };
@@ -116,24 +116,42 @@ function BalanceSheet({ st }: { st: Statements }) {
 const th = 'text-left font-normal text-slate-500 px-3 py-1.5 border-b border-slate-200';
 const td = 'px-3 py-1.5 border-b border-slate-100';
 
-function ProfitAndLoss({ st }: { st: Statements }) {
+function ProfitAndLoss({ st, rows, year }: { st: Statements; rows: JournalRow[]; year: number }) {
+  // 直近3年(前々年・前年・今年)を同じ行・科目で並べる。今年の内訳は金額列にまとめて表示する
+  const past = [year - 2, year - 1].map((y) => {
+    const s = buildStatements(rows.filter((r) => yearOf(r) === y));
+    const cost = sum(s.expenses.filter((e) => e.name === COST_OF_SALES));
+    const exps = s.expenses.filter((e) => e.name !== COST_OF_SALES);
+    const expTotal = sum(exps);
+    const gross = s.totalRevenue - cost;
+    return { year: y, s, cost, exps, expTotal, gross, afterExpense: gross - expTotal };
+  });
+
   const cost = st.expenses.filter((e) => e.name === COST_OF_SALES);
   const costTotal = sum(cost);
   const expenses = st.expenses.filter((e) => e.name !== COST_OF_SALES);
   const gross = st.totalRevenue - costTotal;
   const afterExpense = gross - sum(expenses);
 
-  // 金額列は「内訳」「集計」の2列
+  // 経費の科目は今年を先頭に、今年なく前年以前にだけある科目も含めて表示する
+  const expenseNames: string[] = [];
+  for (const list of [expenses, ...[...past].reverse().map((p) => p.exps)]) {
+    for (const e of list) if (!expenseNames.includes(e.name)) expenseNames.push(e.name);
+  }
+  const amountOf = (list: Line[], name: string) => list.find((e) => e.name === name)?.amount ?? 0;
+
   const Section = ({ label }: { label: string }) => (
     <tr className="bg-slate-50 font-semibold">
-      <td className={td} colSpan={3}>{label}</td>
+      <td className={td} colSpan={4}>{label}</td>
     </tr>
   );
-  const Row = ({ label, inner, total, bold }: { label: string; inner?: number; total?: number; bold?: boolean }) => (
+  const Row = ({ label, amount, prev, bold }: { label: string; amount?: number; prev?: number[]; bold?: boolean }) => (
     <tr className={bold ? 'font-semibold' : ''}>
       <td className={`${td} pl-7`}>{label}</td>
-      <td className={`${td} text-right tabular-nums w-36`}>{inner != null ? num(inner) : ''}</td>
-      <td className={`${td} text-right tabular-nums w-36`}>{total != null ? num(total) : ''}</td>
+      {[0, 1].map((i) => (
+        <td key={i} className={`${td} text-right tabular-nums w-32 text-slate-500`}>{prev?.[i] != null ? num(prev[i]) : ''}</td>
+      ))}
+      <td className={`${td} text-right tabular-nums w-36`}>{amount != null ? num(amount) : ''}</td>
     </tr>
   );
 
@@ -141,33 +159,34 @@ function ProfitAndLoss({ st }: { st: Statements }) {
     <section className="space-y-3">
       <h2 className="font-semibold border-l-4 border-blue-400 pl-2">損益計算書</h2>
       <div className="border border-slate-200 rounded-lg overflow-x-auto overflow-y-hidden">
-        <table className="w-full text-sm min-w-[520px]">
+        <table className="w-full text-sm min-w-[560px]">
           <thead>
             <tr>
               <th className={th}>科目</th>
-              <th className={`${th} text-right`}>内訳</th>
-              <th className={`${th} text-right`}>金額</th>
+              {past.map((p) => (
+                <th key={p.year} className={`${th} text-right`}>{p.year}年</th>
+              ))}
+              <th className={`${th} text-right`}>{year}年 金額</th>
             </tr>
           </thead>
           <tbody>
             <Section label="売上高" />
-            <Row label="売上（収入）金額" inner={st.totalRevenue} total={st.totalRevenue} />
+            <Row label="売上（収入）金額" prev={past.map((p) => p.s.totalRevenue)} amount={st.totalRevenue} />
             <Section label="売上原価" />
-            <Row label="小計" inner={costTotal} />
-            <Row label="売上原価" total={costTotal} />
-            <Row label="差引金額" total={gross} />
+            <Row label="売上原価" prev={past.map((p) => p.cost)} amount={costTotal} />
+            <Row label="差引金額" prev={past.map((p) => p.gross)} amount={gross} />
             <Section label="経費" />
-            {expenses.map((e) => (
-              <Row key={e.name} label={e.name} inner={e.amount} />
+            {expenseNames.map((name) => (
+              <Row key={name} label={name} prev={past.map((p) => amountOf(p.exps, name))} amount={amountOf(expenses, name)} />
             ))}
-            <Row label="計" total={sum(expenses)} />
-            <Row label="差引金額" total={afterExpense} />
+            <Row label="計" prev={past.map((p) => p.expTotal)} amount={sum(expenses)} />
+            <Row label="差引金額" prev={past.map((p) => p.afterExpense)} amount={afterExpense} />
             <Section label="繰戻額等" />
-            <Row label="繰戻額等" total={0} />
+            <Row label="繰戻額等" amount={0} />
             <Section label="繰入額等" />
-            <Row label="繰入額等" total={0} />
+            <Row label="繰入額等" amount={0} />
             <Section label="控除前所得金額" />
-            <Row label="控除前所得金額" total={st.netIncome} bold />
+            <Row label="控除前所得金額" prev={past.map((p) => p.s.netIncome)} amount={st.netIncome} bold />
           </tbody>
         </table>
       </div>
@@ -181,7 +200,7 @@ export default function StatementsView({ st, rows, year }: { st: Statements; row
     <div className="space-y-8">
       <IncomeTrend rows={rows} year={year} />
       <BalanceSheet st={st} />
-      <ProfitAndLoss st={st} />
+      <ProfitAndLoss st={st} rows={rows} year={year} />
     </div>
   );
 }
