@@ -75,6 +75,18 @@ export default function BudgetPage() {
 
   const monthKey = `${year}-${String(month).padStart(2, '0')}`;
 
+  const minYear = years[0];
+  const maxYear = years[years.length - 1];
+  const canGoPrev = !(year === minYear && month === 1);
+  const canGoNext = !(year === maxYear && month === 12);
+  const moveMonth = (delta: number) => {
+    const idx = year * 12 + (month - 1) + delta;
+    const ny = Math.floor(idx / 12);
+    if (ny < minYear || ny > maxYear) return;
+    setYear(ny);
+    setMonth((idx % 12) + 1);
+  };
+
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), Math.max(1800, Math.min(6000, msg.length * 90)));
@@ -135,7 +147,7 @@ export default function BudgetPage() {
         monthKey: k,
         label: `${String(y).slice(2)}/${m}`,
         poolTotal: d.poolTotal,
-        isSelected: targetYear === now.getFullYear() && k === monthKey,
+        isSelected: k === monthKey,
       });
     }
     return points;
@@ -270,7 +282,17 @@ export default function BudgetPage() {
       </div>
 
       {/* 月選択 */}
-      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-center gap-3 flex-wrap">
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => moveMonth(-1)}
+          disabled={!canGoPrev}
+          aria-label="前月へ"
+          className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          ‹ 前月
+        </button>
+        <div className="flex items-center justify-center gap-3 flex-wrap">
         <label className="text-sm font-bold text-slate-700">対象月</label>
         <select
           value={year}
@@ -294,6 +316,16 @@ export default function BudgetPage() {
             </option>
           ))}
         </select>
+        </div>
+        <button
+          type="button"
+          onClick={() => moveMonth(1)}
+          disabled={!canGoNext}
+          aria-label="次月へ"
+          className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          次月 ›
+        </button>
       </div>
 
       {/* タブ */}
