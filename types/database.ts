@@ -59,6 +59,12 @@ export interface ForeignCurrencyRecord {
   rate?: number | null;
   jpy?: number | null;
   updated_at?: string | null;
+  rate_1m?: number | null;
+  rate_3m?: number | null;
+  rate_6m?: number | null;
+  rate_1y?: number | null;
+  /** 月次の対円レート推移(古い順) */
+  rate_history?: { m: string; r: number }[] | null;
 }
 
 export interface TaxSimulation {

@@ -64,6 +64,86 @@ export async function fetchStockData(
   return { dividend: analyzeDividend(data, tickerCode, currency), prices: analyzePrices(data, tickerCode) };
 }
 
+/** 通貨(例: USD)の対円レートについて、1ヶ月・3ヶ月・6ヶ月・1年前の終値を取得する。Yahooに無い通貨や失敗時は null */
+export async function fetchFxHistory(
+  currency: string
+): Promise<(PriceHistoryResult & { monthly: FxMonthlyPoint[] }) | null> {
+  if (currency === 'JPY') return null;
+  let { data } = await fetchChart(`${currency}JPY=X`);
+  // 円との直接ペアが無い通貨(MAD・MOP・KHR・LAKなど)は、USD経由(USD/JPY ÷ USD/通貨)で算出する
+  if (!data) data = await fetchCrossViaUsd(currency);
+  if (!data) return null;
+  const prices = analyzePrices(data, `${currency}JPY`);
+  if (!prices) return null;
+  return { ...prices, monthly: analyzeMonthly(data) };
+}
+
+/** USD/JPY と USD/通貨 の日次終値から、1通貨あたりの円レートを日次で合成し、Yahooのチャート形式で返す */
+async function fetchCrossViaUsd(currency: string): Promise<any | null> {
+  const [jpy, cur] = await Promise.all([fetchChart('USDJPY=X'), fetchChart(`USD${currency}=X`)]);
+  if (!jpy.data || !cur.data) return null;
+
+  const toMap = (d: any) => {
+    const r = d?.chart?.result?.[0];
+    const ts: number[] = r?.timestamp ?? [];
+    const cl: (number | null)[] = r?.indicators?.quote?.[0]?.close ?? [];
+    const m = new Map<string, number>();
+    ts.forEach((t, i) => {
+      const c = cl[i];
+      if (typeof c === 'number' && c > 0) m.set(new Date(t * 1000).toISOString().slice(0, 10), c);
+    });
+    return { r, ts, m };
+  };
+  const a = toMap(jpy.data);
+  const b = toMap(cur.data);
+
+  const timestamp: number[] = [];
+  const close: number[] = [];
+  let lastJpy: number | null = null;
+  for (const t of b.ts) {
+    const day = new Date(t * 1000).toISOString().slice(0, 10);
+    const j = a.m.get(day) ?? lastJpy;
+    const c = b.m.get(day);
+    if (a.m.has(day)) lastJpy = a.m.get(day)!;
+    if (j && c) {
+      timestamp.push(t);
+      close.push(j / c);
+    }
+  }
+  if (close.length === 0) return null;
+  const latestJpy = Number(a.r?.meta?.regularMarketPrice);
+  const latestCur = Number(b.r?.meta?.regularMarketPrice);
+  const current = latestJpy > 0 && latestCur > 0 ? latestJpy / latestCur : close[close.length - 1];
+  return {
+    chart: {
+      result: [{ meta: { regularMarketPrice: current }, timestamp, indicators: { quote: [{ close }] } }],
+    },
+  };
+}
+
+export interface FxMonthlyPoint {
+  /** 年月 (YYYY-MM) */
+  m: string;
+  /** その月の最終営業日の終値(当月は最新値) */
+  r: number;
+}
+
+/** 日次終値を月単位にまとめる(各月の最後の終値)。直近36ヶ月分 */
+function analyzeMonthly(data: any): FxMonthlyPoint[] {
+  const result = data?.chart?.result?.[0];
+  const timestamps: number[] = result?.timestamp ?? [];
+  const closes: (number | null)[] = result?.indicators?.quote?.[0]?.close ?? [];
+  const byMonth = new Map<string, number>();
+  timestamps.forEach((t, i) => {
+    const c = closes[i];
+    if (typeof c !== 'number') return;
+    const d = new Date(t * 1000);
+    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    byMonth.set(key, c); // 時系列順なので上書きで月末値になる
+  });
+  return Array.from(byMonth, ([m, r]) => ({ m, r: Number(r.toPrecision(6)) })).slice(-36);
+}
+
 /** 現在株価と、1ヶ月・3ヶ月・6ヶ月・1年前(直近の営業日終値)の株価を取り出す。失敗時は null */
 function analyzePrices(data: any, tickerCode: string): PriceHistoryResult | null {
   try {
