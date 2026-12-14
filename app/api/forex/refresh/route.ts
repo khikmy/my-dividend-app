@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
-import { fetchJpyRate, COUNTRY_TO_CURRENCY } from '@/lib/forex';
+import { fetchJpyRate } from '@/lib/forex';
+import { fetchFxHistory } from '@/lib/yahooFinance';
 
 export async function POST() {
   try {
@@ -18,6 +19,8 @@ export async function POST() {
 
     const now = new Date().toISOString();
     const updatedList = [];
+    let historyCount = 0;
+    let historyErrorMsg: string | null = null;
 
     for (const record of records) {
       const rate = await fetchJpyRate(record.currency);
@@ -35,6 +38,23 @@ export async function POST() {
         if (!updateError) {
           updatedList.push({ currency: record.currency, rate, jpy });
         }
+
+        // 為替推移は別更新にして、列が未作成でもレート更新自体は成功させる
+        const history = await fetchFxHistory(record.currency);
+        if (history) {
+          const { error: historyError } = await supabase
+            .from('foreignCurrency_records')
+            .update({
+              rate_1m: history.price_1m,
+              rate_3m: history.price_3m,
+              rate_6m: history.price_6m,
+              rate_1y: history.price_1y,
+              rate_history: history.monthly,
+            })
+            .eq('currency', record.currency);
+          if (historyError) historyErrorMsg = historyError.message;
+          else historyCount++;
+        }
       }
     }
 
@@ -42,6 +62,8 @@ export async function POST() {
       success: true,
       updated_at: now,
       updatedCount: updatedList.length,
+      historyCount,
+      historyError: historyErrorMsg,
       data: updatedList,
     });
   } catch (err: any) {

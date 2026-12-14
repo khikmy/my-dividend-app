@@ -7,6 +7,7 @@ import {
   Edit2,
   Trash2,
   CheckCircle2,
+  ChevronDown,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -14,6 +15,11 @@ import {
   Pie,
   Cell,
   Tooltip,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
 } from 'recharts';
 import { supabase } from '@/lib/supabase';
 import { ForeignCurrencyRecord } from '@/types/database';
@@ -28,6 +34,98 @@ const COLORS = [
 ];
 const PIE_TOP_N = 10;
 
+/** レートの表示桁数。ベトナムドン等の小さいレートは桁数を増やして変化が見えるようにする */
+function fmtRate(v: number): string {
+  const decimals = v >= 10 ? 2 : v >= 1 ? 3 : v >= 0.1 ? 4 : 5;
+  return v.toFixed(decimals);
+}
+
+const TREND_PERIODS: { key: 'rate_1m' | 'rate_3m' | 'rate_6m' | 'rate_1y'; label: string }[] = [
+  { key: 'rate_1m', label: '1ヶ月前' },
+  { key: 'rate_3m', label: '3ヶ月前' },
+  { key: 'rate_6m', label: '6ヶ月前' },
+  { key: 'rate_1y', label: '1年前' },
+];
+
+/** 現在レートと、各期間前のレートに対する騰落率を表示(円高=下落=赤、円安=上昇=緑) */
+function RateTrend({ record }: { record: ForeignCurrencyRecord }) {
+  const current = record.rate;
+  const hasAny = TREND_PERIODS.some(({ key }) => record[key] != null);
+  if (current == null || !hasAny) {
+    return (
+      <div className="text-[11px] text-slate-400">
+        為替推移未取得（「為替レートを更新」で取得）
+      </div>
+    );
+  }
+  const fmt = fmtRate;
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+      {TREND_PERIODS.map(({ key, label }) => {
+        const past = record[key];
+        if (past == null || past <= 0) {
+          return (
+            <span key={key} className="text-slate-400">
+              {label} -
+            </span>
+          );
+        }
+        const rate = ((current - past) / past) * 100;
+        const color = rate > 0 ? 'text-green-600' : rate < 0 ? 'text-red-600' : 'text-slate-500';
+        return (
+          <span key={key} className="text-slate-500" title={`${label}のレート ${fmt(past)} JPY`}>
+            {label}比{' '}
+            <span className={`font-semibold ${color}`}>
+              {rate >= 0 ? '+' : ''}
+              {rate.toFixed(1)}%
+            </span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 月次の為替推移を折れ線グラフで表示 */
+function RateHistoryChart({ record }: { record: ForeignCurrencyRecord }) {
+  const data = record.rate_history ?? [];
+  if (data.length < 2) {
+    return (
+      <div className="text-xs text-slate-400 py-6 text-center">
+        月次の為替推移がありません（「為替レートを更新」で取得）
+      </div>
+    );
+  }
+  return (
+    <div className="h-48 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+          <XAxis
+            dataKey="m"
+            tick={{ fontSize: 10, fill: '#94a3b8' }}
+            tickFormatter={(v: string) => v.slice(2).replace('-', '/')}
+            minTickGap={24}
+          />
+          <YAxis
+            domain={['auto', 'auto']}
+            tick={{ fontSize: 10, fill: '#94a3b8' }}
+            width={52}
+            tickFormatter={(v: number) => (v >= 100 ? v.toFixed(0) : fmtRate(v))}
+          />
+          <Tooltip
+            formatter={(val: number) => [`${fmtRate(val)} JPY`, `1 ${record.currency}`]}
+            labelFormatter={(l: string) => `${l.replace('-', '年')}月末`}
+            contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: 12 }}
+          />
+          <Line type="monotone" dataKey="r" stroke="#4a68c4" strokeWidth={2} dot={false} />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
 export default function ForexPage() {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'list'>('dashboard');
 
@@ -36,6 +134,16 @@ export default function ForexPage() {
 
   // Sorting
   const [sortOption, setSortOption] = useState<'high' | 'low' | 'name'>('high');
+
+  // 為替推移グラフを開いている通貨
+  const [openCharts, setOpenCharts] = useState<Set<string>>(new Set());
+  const toggleChart = (currency: string) =>
+    setOpenCharts((prev) => {
+      const next = new Set(prev);
+      if (next.has(currency)) next.delete(currency);
+      else next.add(currency);
+      return next;
+    });
 
   // Refresh
   const [refreshing, setRefreshing] = useState(false);
@@ -93,7 +201,10 @@ export default function ForexPage() {
       const res = await fetch('/api/forex/refresh', { method: 'POST' });
       const data = await res.json();
       if (res.ok) {
-        setRefreshMsg(`レート更新が完了しました。（${data.updatedCount || 0}通貨）`);
+        setRefreshMsg(
+          `レート更新が完了しました。（${data.updatedCount || 0}通貨）` +
+            (data.historyError ? ` ※為替推移の保存に失敗: ${data.historyError}（SQLの実行が必要な可能性があります）` : '')
+        );
         await loadForexData();
       } else {
         setRefreshMsg(`レート更新エラー: ${data.error || '不明なエラー'}`);
@@ -345,7 +456,7 @@ export default function ForexPage() {
               {sortedRecords.map((r) => {
                 const countryName = CURRENCY_TO_COUNTRY[r.currency] || r.currency;
                 const jpyVal = r.jpy || 0;
-                const rateStr = r.rate ? `${r.rate.toFixed(2)} JPY` : '未取得';
+                const rateStr = r.rate ? `${fmtRate(r.rate)} JPY` : '未取得';
 
                 return (
                   <div
@@ -385,6 +496,26 @@ export default function ForexPage() {
                           {rateStr}
                         </span>
                       </div>
+                    </div>
+
+                    <RateTrend record={r} />
+
+                    <div>
+                      <button
+                        onClick={() => toggleChart(r.currency)}
+                        aria-expanded={openCharts.has(r.currency)}
+                        className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-slate-50 border border-slate-100 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition"
+                      >
+                        <span>為替推移グラフ（月次）</span>
+                        <ChevronDown
+                          className={`w-4 h-4 transition-transform ${openCharts.has(r.currency) ? 'rotate-180' : ''}`}
+                        />
+                      </button>
+                      {openCharts.has(r.currency) && (
+                        <div className="pt-3">
+                          <RateHistoryChart record={r} />
+                        </div>
+                      )}
                     </div>
 
                     {/* Actions */}
