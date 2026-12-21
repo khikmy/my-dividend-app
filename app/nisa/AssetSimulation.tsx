@@ -231,19 +231,6 @@ export default function AssetSimulation({
             </div>
           </div>
         </div>
-        <p className="text-xs text-slate-500 leading-relaxed">
-          {stopInvesting ? (
-            <>
-              来月から新NISA・特定口座・iDeCo の積立をやめ、今の資産の運用だけを続けます。貯金 {yen(sim.pace.savings)} の積立は続けます。
-            </>
-          ) : (
-            <>
-              毎月の積立: 新NISA {yen(sim.pace.nisa)}(枠が埋まったら同じ額を特定口座へ)、iDeCo {yen(sim.pace.ideco)}、
-              貯金 {yen(sim.pace.savings)}。どれも資産管理の直近の実績です。
-            </>
-          )}
-          貯金は利回りをかけず、引き出しも考えていません。旧つみたてNISAは追加投資なしで運用だけ続けます。税金・手数料は考えていません。
-        </p>
       </div>
 
       {sim.negativeAccounts.length > 0 && (
