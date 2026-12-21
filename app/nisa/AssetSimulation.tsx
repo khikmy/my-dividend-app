@@ -150,7 +150,6 @@ export default function AssetSimulation({
   }
 
   const curYear = parseMonthKey(currentMonthKey).year;
-  const endLabel = monthKeyToDisplayLabel(sim.end.monthKey);
   const currentLabel = monthKeyToDisplayLabel(currentMonthKey);
   const currentGain = sim.current.total - sim.current.principalTotal;
   const endGain = sim.end.total - sim.end.principalTotal;
@@ -259,21 +258,11 @@ export default function AssetSimulation({
           value={man(sim.current.total)}
           sub={`元本 ${man(sim.current.principalTotal)}`}
         />
-        <BigStat
-          label={`運用益(${currentLabel}時点)`}
-          value={man(currentGain)}
-          sub={currentGain === 0 ? '評価額なし' : '評価額 − 元本'}
-        />
+        <BigStat label={`運用益(${currentLabel}時点)`} value={man(currentGain)} />
         <BigStat
           label={`${params.years}年後の資産額`}
           value={man(sim.end.total)}
-          sub={
-            <>
-              {endLabel}・利回り{ratePct}%
-              <br />
-              {altLabel} {man(simAlt.end.total)}
-            </>
-          }
+          sub={`${altLabel} ${man(simAlt.end.total)}`}
         />
         <BigStat label={`${params.years}年後の運用益`} value={man(endGain)} sub={`元本 ${man(sim.end.principalTotal)}`} />
       </div>
