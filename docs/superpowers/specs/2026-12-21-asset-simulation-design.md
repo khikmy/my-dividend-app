@@ -34,3 +34,14 @@
 ## データ
 - 新テーブル `asset_balances`(`supabase/asset_balances.sql`): 口座 × 基準月(月末時点)の元本・評価額
 - 個人の金額はコードに書かず、このテーブルに入れる
+
+## 評価額の取り込み(毎月)
+- 証券会社・Money Canvas に CSV 出力はなく、アプリから直接読める API もない(未確認)ため、Claude の Moneytree コネクタから読み、
+  `scripts/upsert-asset-balances.mjs` で asset_balances に書き込む。Claude Code の定期タスクで毎月1日に前月分として実行する
+- Moneytree の保有明細(list-investments / list-accounts)と口座の対応
+  - 新NISA: 税区分 NISA の tsumitate_investment・growth_investment → 評価額のみ(元本はアプリの集計)
+  - 旧つみたてNISA: 税区分 NISA の tsumitate(旧制度) → 元本(取得額)・評価額
+  - 特定口座: 税区分 tokutei → 元本(取得額)・評価額
+  - iDeCo: 税区分 dc pension → 評価額のみ(元本は基準データ+資産管理の実績。取得額は手数料分少ない)
+  - 貯金: あおぞら銀行の預金残高 → 元本
+- 米ドル建ての保有はスクリプト実行時の USD/JPY で円にする。米国株の取得額も今のレートで換算するので、為替差益は運用益に入らない

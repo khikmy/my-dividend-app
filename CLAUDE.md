@@ -15,6 +15,7 @@ Next.js 15 (App Router) + TypeScript + Tailwind CSS + Supabase。
 - テーブル定義・変更の SQL: `supabase/*.sql`。テーブルを変えるときは、ここに SQL を追加する。型は `types/database.ts`。
 - 設計メモ: `docs/superpowers/specs/`。
 - `streamlit_backup/`: 旧 Streamlit 版。参照用で、変更しない。
+- `scripts/upsert-asset-balances.mjs`: 資産推移シミュレーションの基準データ(評価額など)を書き込む。毎月の定期タスクから使う。
 - `.github/workflows/keep_alive.yml`: Supabase が休止しないように定期的にアクセスする。
 
 ## 個人データの扱い(公開リポジトリ)
