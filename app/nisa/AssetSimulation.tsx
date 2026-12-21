@@ -81,6 +81,8 @@ export default function AssetSimulation({
   const [rateText, setRateText] = useState(String(DEFAULT_PARAMS.annualRate * 100));
   const [balances, setBalances] = useState<AssetBalanceRow[]>([]);
   const [balanceError, setBalanceError] = useState<string | null>(null);
+  // 基準データ(評価額・残高)を読む前に計算すると、貯金がマイナスになる注意などが一瞬出るので、読み終わるまで結果を出さない
+  const [balancesLoaded, setBalancesLoaded] = useState(false);
   const [paramsLoaded, setParamsLoaded] = useState(false);
 
   useEffect(() => {
@@ -105,6 +107,7 @@ export default function AssetSimulation({
       setBalanceError(null);
       setBalances((data ?? []) as AssetBalanceRow[]);
     }
+    setBalancesLoaded(true);
   }
 
   useEffect(() => {
@@ -153,6 +156,14 @@ export default function AssetSimulation({
   const ratePct = Math.round(params.annualRate * 1000) / 10;
   const lastKey = chartData[chartData.length - 1]?.m;
   const hasActual = chartStart < currentMonthKey;
+
+  if (!balancesLoaded) {
+    return (
+      <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm text-sm text-slate-500">
+        資産データを読み込み中…
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
