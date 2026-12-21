@@ -14,7 +14,6 @@ import {
   ReferenceArea,
   Legend,
 } from 'recharts';
-import { ChevronDown, Pencil, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { yen } from '@/components/StatCard';
 import { ExpenseRow, monthKeyToDisplayLabel, parseMonthKey } from '@/lib/budget';
@@ -225,7 +224,7 @@ export default function AssetSimulation({
       {sim.negativeAccounts.length > 0 && (
         <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3">
           {sim.negativeAccounts.map(accountLabel).join('・')}
-          は、取り崩しを差し引くと残高がマイナスになるため0円で表示しています。下の「口座の基準データ」に、ある月末時点の残高を入れてください。
+          は、取り崩しを差し引くと残高がマイナスになるため0円で表示しています。毎月1日の取り込みで残高が入ると正しくなります。
         </div>
       )}
 
@@ -339,212 +338,10 @@ export default function AssetSimulation({
         </table>
       </div>
 
-      <BalanceEditor balances={balances} error={balanceError} onSaved={loadBalances} />
-    </div>
-  );
-}
-
-/** 口座の基準データ(ある月末時点の元本・評価額)。ふだんは毎月の定期タスクが書き込むので、閉じておく */
-function BalanceEditor({
-  balances,
-  error,
-  onSaved,
-}: {
-  balances: AssetBalanceRow[];
-  error: string | null;
-  onSaved: () => Promise<void>;
-}) {
-  const [account, setAccount] = useState<AssetAccount>('old_nisa');
-  const [monthKey, setMonthKey] = useState('');
-  const [principal, setPrincipal] = useState('');
-  const [marketValue, setMarketValue] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-
-  const toNum = (s: string) => {
-    const v = parseInt(s.replace(/[,\s円]/g, ''), 10);
-    return Number.isFinite(v) ? v : null;
-  };
-
-  async function save() {
-    const p = account === 'nisa' ? null : toNum(principal);
-    const mv = toNum(marketValue);
-    if (!/^\d{4}-\d{2}$/.test(monthKey)) return setMessage('基準月を入れてください');
-    if (p == null && mv == null) return setMessage('元本か評価額のどちらかを入れてください');
-    setSaving(true);
-    const { error } = await supabase
-      .from('asset_balances')
-      .upsert(
-        { account, month_key: monthKey, principal: p, market_value: mv, updated_at: new Date().toISOString() },
-        { onConflict: 'account,month_key' }
-      );
-    setSaving(false);
-    if (error) return setMessage(`保存に失敗しました: ${error.message}`);
-    setMessage(`${accountLabel(account)}(${monthKey.replace('-', '/')})を保存しました`);
-    setPrincipal('');
-    setMarketValue('');
-    await onSaved();
-  }
-
-  async function remove(b: AssetBalanceRow) {
-    if (!window.confirm(`${accountLabel(b.account)}(${b.month_key.replace('-', '/')})の基準データを削除しますか?`)) return;
-    const { error } = await supabase.from('asset_balances').delete().eq('account', b.account).eq('month_key', b.month_key);
-    if (error) return setMessage(`削除に失敗しました: ${error.message}`);
-    setMessage('削除しました');
-    await onSaved();
-  }
-
-  function edit(b: AssetBalanceRow) {
-    setAccount(b.account);
-    setMonthKey(b.month_key);
-    setPrincipal(b.principal != null ? String(b.principal) : '');
-    setMarketValue(b.market_value != null ? String(b.market_value) : '');
-    setMessage(null);
-  }
-
-  const tableMissing = error != null && /asset_balances/.test(error);
-  const [open, setOpen] = useState(false);
-  const latestMonth = balances.reduce((max, b) => (b.month_key > max ? b.month_key : max), '');
-  const sorted = [...balances].sort((a, b) =>
-    a.month_key !== b.month_key ? (a.month_key < b.month_key ? 1 : -1) : a.account.localeCompare(b.account)
-  );
-
-  return (
-    <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="w-full flex items-center justify-between gap-3 text-left"
-      >
-        <div className="min-w-0">
-          <h2 className="text-base font-bold text-slate-800">口座の基準データ</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            毎月1日に Moneytree から前月末の値を自動で取り込みます
-            {latestMonth && `(最新 ${latestMonth.replace('-', '/')}・${balances.length}件)`}
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 shrink-0">
-          {open ? '閉じる' : '確認・修正'}
-          <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
-        </span>
-      </button>
-
-      {error && (
+      {balanceError && (
         <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3">
-          {tableMissing
-            ? '基準データのテーブルがまだありません。supabase/asset_balances.sql を Supabase の SQL Editor で実行してください。'
-            : `基準データの読み込みに失敗しました: ${error}`}
+          口座の基準データ(評価額など)の読み込みに失敗したため、元本だけで計算しています: {balanceError}
         </div>
-      )}
-
-      {open && (
-      <>
-      <p className="text-xs text-slate-500 leading-relaxed">
-        取り込みに失敗した月や、間違った値を直すときに使います。ある月末時点の元本と評価額(どちらか片方でも可)が、
-        実績とシミュレーションの出発点になります。2つの基準月の間は直線でつなぎ、iDeCo・貯金は基準月より後の資産管理の実績を元本に足します。
-        新NISAの元本は「NISA計画」から自動で計算するので、評価額だけ入れてください。
-      </p>
-
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 items-end">
-        <div>
-          <label className="block text-xs font-semibold text-slate-500 mb-1">口座</label>
-          <select
-            value={account}
-            onChange={(e) => setAccount(e.target.value as AssetAccount)}
-            className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
-          >
-            {ASSET_ACCOUNTS.map((a) => (
-              <option key={a.key} value={a.key}>
-                {a.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-slate-500 mb-1">基準月(月末時点)</label>
-          <input
-            type="month"
-            value={monthKey}
-            onChange={(e) => setMonthKey(e.target.value)}
-            className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-slate-500 mb-1">元本(円)</label>
-          <input
-            inputMode="numeric"
-            value={account === 'nisa' ? '' : principal}
-            disabled={account === 'nisa'}
-            placeholder={account === 'nisa' ? '自動計算' : ''}
-            onChange={(e) => setPrincipal(e.target.value)}
-            className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-right disabled:bg-slate-100"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-slate-500 mb-1">評価額(円)</label>
-          <input
-            inputMode="numeric"
-            value={marketValue}
-            onChange={(e) => setMarketValue(e.target.value)}
-            className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-right"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={save}
-          disabled={saving || tableMissing}
-          className="col-span-2 md:col-span-1 px-4 py-2 rounded-lg text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
-        >
-          {saving ? '保存中...' : '保存'}
-        </button>
-      </div>
-      {message && <p className="text-xs text-slate-600">{message}</p>}
-
-      {balances.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm min-w-[480px]">
-            <thead>
-              <tr className="text-xs text-slate-500 border-b border-slate-200">
-                <th className="text-left font-semibold pb-2">口座</th>
-                <th className="text-left font-semibold pb-2">基準月</th>
-                <th className="text-right font-semibold pb-2">元本</th>
-                <th className="text-right font-semibold pb-2">評価額</th>
-                <th className="pb-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {sorted.map((b) => (
-                <tr key={`${b.account}|${b.month_key}`} className="border-b border-slate-100 last:border-0">
-                  <td className="py-2 font-semibold text-slate-700">{accountLabel(b.account)}</td>
-                  <td className="py-2 text-slate-600">{b.month_key.replace('-', '/')}</td>
-                  <td className="py-2 text-right">{b.principal != null ? yen(Number(b.principal)) : '-'}</td>
-                  <td className="py-2 text-right">{b.market_value != null ? yen(Number(b.market_value)) : '-'}</td>
-                  <td className="py-2 text-right whitespace-nowrap">
-                    <button
-                      type="button"
-                      onClick={() => edit(b)}
-                      className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
-                      aria-label="編集"
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => remove(b)}
-                      className="p-1.5 rounded-lg text-red-500 hover:bg-red-50"
-                      aria-label="削除"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      </>
       )}
     </div>
   );
