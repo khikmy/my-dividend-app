@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import { PieChart, Coins, Wallet, Calculator, Receipt, Menu, X } from 'lucide-react';
+import { PieChart, Coins, Wallet, Calculator, Receipt, TrendingUp, Menu, X } from 'lucide-react';
 
 const navItems = [
   { name: '資産管理', href: '/', icon: Wallet },
   { name: '配当金管理', href: '/dividend', icon: PieChart },
+  { name: '投資推移', href: '/nisa', icon: TrendingUp },
   { name: '会計', href: '/accounting', icon: Receipt },
   { name: '税金', href: '/tax', icon: Calculator },
   { name: '外貨管理', href: '/forex', icon: Coins },
