@@ -29,7 +29,7 @@ import {
 
 const PARAMS_STORAGE_KEY = 'assetSimulation.params';
 const RATE_PRESETS = [3, 4, 5, 6, 7];
-const DEFAULT_PARAMS: SimParams = { annualRate: 0.05, years: 30, idecoEndYear: null };
+const DEFAULT_PARAMS: SimParams = { annualRate: 0.05, years: 30, idecoEndYear: null, stopInvesting: false };
 
 /** 1,234万円 / 1.2億円 の形 */
 function man(n: number): string {
@@ -114,19 +114,30 @@ export default function AssetSimulation({
     () => buildAssetSimulation(nisa, expenseRows, balances, currentMonthKey, params),
     [nisa, expenseRows, balances, currentMonthKey, params]
   );
+  // 比較用: 積立を続ける/やめるの反対側
+  const stopInvesting = params.stopInvesting === true;
+  const simAlt = useMemo(
+    () => buildAssetSimulation(nisa, expenseRows, balances, currentMonthKey, { ...params, stopInvesting: !stopInvesting }),
+    [nisa, expenseRows, balances, currentMonthKey, params, stopInvesting]
+  );
+  const altLabel = stopInvesting ? '積立を続けた場合' : '積立をやめた場合';
 
   // グラフは開始月(固定)から描く。開始月〜先月は実績、今月から先は予測
   const chartStart = CHART_START_MONTH_KEY < currentMonthKey ? CHART_START_MONTH_KEY : currentMonthKey;
   const chartData = useMemo(
     () =>
-      sim.months.filter((m) => m.monthKey >= chartStart).map((m) => ({
-        m: m.monthKey,
-        projected: m.projected,
-        ...m.value,
-        principalTotal: m.principalTotal,
-        total: m.total,
-      })),
-    [sim, chartStart]
+      sim.months
+        .map((m, i) => ({
+          m: m.monthKey,
+          projected: m.projected,
+          ...m.value,
+          principalTotal: m.principalTotal,
+          total: m.total,
+          // 比較の線は予測部分だけ(今月から)
+          altTotal: m.monthKey >= currentMonthKey ? simAlt.months[i]?.total : undefined,
+        }))
+        .filter((d) => d.m >= chartStart),
+    [sim, simAlt, chartStart, currentMonthKey]
   );
 
   function setRate(pctValue: number) {
@@ -147,7 +158,7 @@ export default function AssetSimulation({
       {/* 条件 */}
       <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
         <h2 className="text-base font-bold text-slate-800">シミュレーションの条件</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-500 mb-1">想定年間利回り</label>
             <div className="flex items-center gap-2">
@@ -217,11 +228,39 @@ export default function AssetSimulation({
               <span className="text-sm text-slate-600">年</span>
             </div>
           </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-500 mb-1">今後の投資の積立</label>
+            <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
+              {[
+                { stop: false, label: '続ける' },
+                { stop: true, label: '今月でやめる' },
+              ].map((o) => (
+                <button
+                  key={o.label}
+                  type="button"
+                  onClick={() => setParams((p) => ({ ...p, stopInvesting: o.stop }))}
+                  className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${
+                    stopInvesting === o.stop ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-white'
+                  }`}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
         <p className="text-xs text-slate-500 leading-relaxed">
-          毎月の積立: 新NISA {yen(sim.pace.nisa)}(枠が埋まったら同じ額を特定口座へ)、iDeCo {yen(sim.pace.ideco)}、
-          貯金 {yen(sim.pace.savings)}。どれも資産管理の直近の実績です。貯金は利回りをかけず、引き出しも考えていません。
-          旧つみたてNISAは追加投資なしで運用だけ続けます。税金・手数料は考えていません。
+          {stopInvesting ? (
+            <>
+              来月から新NISA・特定口座・iDeCo の積立をやめ、今の資産の運用だけを続けます。貯金 {yen(sim.pace.savings)} の積立は続けます。
+            </>
+          ) : (
+            <>
+              毎月の積立: 新NISA {yen(sim.pace.nisa)}(枠が埋まったら同じ額を特定口座へ)、iDeCo {yen(sim.pace.ideco)}、
+              貯金 {yen(sim.pace.savings)}。どれも資産管理の直近の実績です。
+            </>
+          )}
+          貯金は利回りをかけず、引き出しも考えていません。旧つみたてNISAは追加投資なしで運用だけ続けます。税金・手数料は考えていません。
         </p>
       </div>
 
@@ -240,7 +279,17 @@ export default function AssetSimulation({
           value={man(currentGain)}
           sub={currentGain === 0 ? '評価額の入力なし' : '入力した評価額から'}
         />
-        <BigStat label={`${params.years}年後の資産額`} value={man(sim.end.total)} sub={`${endLabel}・利回り${ratePct}%`} />
+        <BigStat
+          label={`${params.years}年後の資産額`}
+          value={man(sim.end.total)}
+          sub={
+            <>
+              {endLabel}・利回り{ratePct}%
+              <br />
+              {altLabel} {man(simAlt.end.total)}
+            </>
+          }
+        />
         <BigStat label={`${params.years}年後の運用益`} value={man(endGain)} sub={`元本 ${man(sim.end.principalTotal)}`} />
       </div>
 
@@ -251,7 +300,8 @@ export default function AssetSimulation({
           {hasActual
             ? `${monthKeyToDisplayLabel(chartStart)}から先月までは実績(毎月1日に取り込んだ評価額)、今月から先は利回り${ratePct}%で運用した場合の予測です。`
             : `今月の資産額から、利回り${ratePct}%で運用した場合の予測です。`}
-          点線は元本の合計。
+          {stopInvesting ? '来月から投資の積立をやめた場合です。' : ''}
+          黒の点線は元本の合計、赤の点線は{altLabel}の資産額の合計です。
         </p>
         <div className="h-80 w-full">
           <ResponsiveContainer width="100%" height="100%">
@@ -304,6 +354,16 @@ export default function AssetSimulation({
                 strokeDasharray="5 4"
                 strokeWidth={1.5}
                 dot={false}
+              />
+              <Line
+                type="monotone"
+                dataKey="altTotal"
+                name={`${altLabel}(合計)`}
+                stroke="#e0554a"
+                strokeDasharray="2 3"
+                strokeWidth={1.5}
+                dot={false}
+                connectNulls={false}
               />
             </ComposedChart>
           </ResponsiveContainer>

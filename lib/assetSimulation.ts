@@ -40,6 +40,8 @@ export interface SimParams {
   years: number;
   /** iDeCo の拠出を続ける最後の年(null なら期間の最後まで) */
   idecoEndYear: number | null;
+  /** true なら来月から投資の積立(新NISA・特定口座・iDeCo)をやめ、今の資産の運用だけを続ける。貯金の積立は続ける */
+  stopInvesting?: boolean;
 }
 
 type PerAccount = Record<AssetAccount, number>;
@@ -182,11 +184,12 @@ export function buildAssetSimulation(
     const { year } = parseMonthKey(mk);
     const nisaIn = nisaProjection.get(mk) ?? 0;
     // NISA の枠に入らない分は特定口座で積み立てる
+    const stop = params.stopInvesting === true;
     const add: PerAccount = {
-      nisa: nisaIn,
+      nisa: stop ? 0 : nisaIn,
       old_nisa: 0,
-      tokutei: Math.max(0, nisaPace - nisaIn),
-      ideco: params.idecoEndYear == null || year <= params.idecoEndYear ? pace.ideco : 0,
+      tokutei: stop ? 0 : Math.max(0, nisaPace - nisaIn),
+      ideco: !stop && (params.idecoEndYear == null || year <= params.idecoEndYear) ? pace.ideco : 0,
       savings: pace.savings,
     };
     for (const { key, invested } of ASSET_ACCOUNTS) {
