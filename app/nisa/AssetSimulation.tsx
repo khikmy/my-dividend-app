@@ -14,7 +14,7 @@ import {
   ReferenceArea,
   Legend,
 } from 'recharts';
-import { Pencil, Trash2 } from 'lucide-react';
+import { ChevronDown, Pencil, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { yen } from '@/components/StatCard';
 import { ExpenseRow, monthKeyToDisplayLabel, parseMonthKey } from '@/lib/budget';
@@ -344,7 +344,7 @@ export default function AssetSimulation({
   );
 }
 
-/** 口座の基準データ(ある月末時点の元本・評価額)の入力 */
+/** 口座の基準データ(ある月末時点の元本・評価額)。ふだんは毎月の定期タスクが書き込むので、閉じておく */
 function BalanceEditor({
   balances,
   error,
@@ -403,19 +403,32 @@ function BalanceEditor({
   }
 
   const tableMissing = error != null && /asset_balances/.test(error);
+  const [open, setOpen] = useState(false);
+  const latestMonth = balances.reduce((max, b) => (b.month_key > max ? b.month_key : max), '');
+  const sorted = [...balances].sort((a, b) =>
+    a.month_key !== b.month_key ? (a.month_key < b.month_key ? 1 : -1) : a.account.localeCompare(b.account)
+  );
 
   return (
     <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
-      <div>
-        <h2 className="text-base font-bold text-slate-800">口座の基準データ</h2>
-        <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-          ある月末時点の元本と評価額を入れると、実績とシミュレーションの出発点に使います(どちらか片方だけでも可)。
-          旧つみたてNISA・特定口座は入力した元本がそのまま続きます。iDeCo・貯金は基準月より後の資産管理の実績を元本に足します
-          (貯金は残高を元本に入れてください)。2つの基準月の間は、元本・評価額とも直線でつなぎます
-          (毎月一定額の積立なら「開始前の月に0円」と「途中の月の元本」の2行で表せます)。
-          新NISAの元本は「NISA計画」から自動で計算するので、評価額だけ入れてください。
-        </p>
-      </div>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="w-full flex items-center justify-between gap-3 text-left"
+      >
+        <div className="min-w-0">
+          <h2 className="text-base font-bold text-slate-800">口座の基準データ</h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            毎月1日に Moneytree から前月末の値を自動で取り込みます
+            {latestMonth && `(最新 ${latestMonth.replace('-', '/')}・${balances.length}件)`}
+          </p>
+        </div>
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 shrink-0">
+          {open ? '閉じる' : '確認・修正'}
+          <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </span>
+      </button>
 
       {error && (
         <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3">
@@ -424,6 +437,14 @@ function BalanceEditor({
             : `基準データの読み込みに失敗しました: ${error}`}
         </div>
       )}
+
+      {open && (
+      <>
+      <p className="text-xs text-slate-500 leading-relaxed">
+        取り込みに失敗した月や、間違った値を直すときに使います。ある月末時点の元本と評価額(どちらか片方でも可)が、
+        実績とシミュレーションの出発点になります。2つの基準月の間は直線でつなぎ、iDeCo・貯金は基準月より後の資産管理の実績を元本に足します。
+        新NISAの元本は「NISA計画」から自動で計算するので、評価額だけ入れてください。
+      </p>
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 items-end">
         <div>
@@ -493,7 +514,7 @@ function BalanceEditor({
               </tr>
             </thead>
             <tbody>
-              {balances.map((b) => (
+              {sorted.map((b) => (
                 <tr key={`${b.account}|${b.month_key}`} className="border-b border-slate-100 last:border-0">
                   <td className="py-2 font-semibold text-slate-700">{accountLabel(b.account)}</td>
                   <td className="py-2 text-slate-600">{b.month_key.replace('-', '/')}</td>
@@ -522,6 +543,8 @@ function BalanceEditor({
             </tbody>
           </table>
         </div>
+      )}
+      </>
       )}
     </div>
   );
