@@ -16,17 +16,20 @@ import {
 import { ChevronDown } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { yen } from '@/components/StatCard';
-import { ExpenseRow, monthKeyToDisplayLabel, toMonthKey } from '@/lib/budget';
+import { ExpenseRow, monthKeyToDisplayLabel, parseMonthKey, toMonthKey } from '@/lib/budget';
 import {
   ANNUAL_LIMIT,
   GROWTH_LABEL,
   GROWTH_LIFETIME_LIMIT,
   LIFETIME_LIMIT,
+  NisaSummary,
   TSUMITATE_LABEL,
   buildNisaSummary,
   formatDuration,
   monthDiff,
 } from '@/lib/nisa';
+import { IDECO_LABEL, SAVINGS_LABEL } from '@/lib/assetSimulation';
+import AssetSimulation from './AssetSimulation';
 
 const COLOR_TSUMITATE = '#2f9e6b';
 const COLOR_GROWTH = '#4a68c4';
@@ -201,13 +204,15 @@ function LimitCard({
   );
 }
 
+type Tab = 'plan' | 'simulation';
+
 export default function NisaPage() {
   const now = new Date();
   const currentMonthKey = toMonthKey(now.getFullYear(), now.getMonth() + 1);
   const [rows, setRows] = useState<ExpenseRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showBreakdown, setShowBreakdown] = useState(false);
+  const [tab, setTab] = useState<Tab>('plan');
 
   useEffect(() => {
     (async () => {
@@ -215,7 +220,7 @@ export default function NisaPage() {
         .from('expense_items')
         .select('month_key,region,label,amount')
         .eq('region', '投資・貯金額')
-        .in('label', [TSUMITATE_LABEL, GROWTH_LABEL]);
+        .in('label', [TSUMITATE_LABEL, GROWTH_LABEL, IDECO_LABEL, SAVINGS_LABEL]);
       if (error) setError(error.message);
       else setRows((data ?? []) as ExpenseRow[]);
       setLoading(false);
@@ -223,6 +228,51 @@ export default function NisaPage() {
   }, []);
 
   const s = useMemo(() => buildNisaSummary(rows, currentMonthKey), [rows, currentMonthKey]);
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold text-slate-800">投資推移</h1>
+
+      <div className="flex border-b border-slate-200 overflow-x-auto overflow-y-hidden whitespace-nowrap">
+        {(
+          [
+            { key: 'plan', label: 'NISA計画' },
+            { key: 'simulation', label: '資産推移シミュレーション' },
+          ] as { key: Tab; label: string }[]
+        ).map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setTab(t.key)}
+            className={`px-3 sm:px-5 py-3 text-sm font-semibold border-b-2 transition flex-shrink-0 flex items-center gap-2 ${
+              tab === t.key
+                ? 'border-blue-600 text-blue-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </div>
+
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">
+          実績の読み込みに失敗しました: {error}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="py-20 text-center text-slate-400 text-sm">読み込み中...</div>
+      ) : tab === 'plan' ? (
+        <NisaPlan s={s} />
+      ) : (
+        <AssetSimulation nisa={s} expenseRows={rows} currentMonthKey={currentMonthKey} />
+      )}
+    </div>
+  );
+}
+
+function NisaPlan({ s }: { s: NisaSummary }) {
+  const [showBreakdown, setShowBreakdown] = useState(false);
 
   const chartData = useMemo(
     () =>
@@ -235,24 +285,12 @@ export default function NisaPage() {
     [s]
   );
 
-  if (loading) {
-    return <div className="py-20 text-center text-slate-400 text-sm">読み込み中...</div>;
-  }
-
-  const curYear = now.getFullYear();
+  const curYear = parseMonthKey(s.currentMonthKey).year;
   const lastChartKey = chartData[chartData.length - 1]?.m;
   let runningTotal = 0;
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-slate-800">投資推移</h1>
-
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">
-          実績の読み込みに失敗しました: {error}
-        </div>
-      )}
-
       <LifetimeCard
         total={s.total}
         tsumitateTotal={s.tsumitateTotal}
@@ -398,7 +436,8 @@ export default function NisaPage() {
               );
             })}
           </tbody>
-        </table>      </div>
+        </table>
+      </div>
     </div>
   );
 }

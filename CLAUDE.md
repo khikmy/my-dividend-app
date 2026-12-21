@@ -10,11 +10,12 @@ Next.js 15 (App Router) + TypeScript + Tailwind CSS + Supabase。
 
 ## 構成
 - 画面: `app/<画面>/page.tsx`。メニューは `components/Navbar.tsx`。
-- 計算・CSV取込のロジック: `lib/`(会計 `accounting.ts`、税金 `tax.ts`、新NISA `nisa.ts`、為替 `forex.ts` など)。
+- 計算・CSV取込のロジック: `lib/`(会計 `accounting.ts`、税金 `tax.ts`、新NISA `nisa.ts`、資産推移シミュレーション `assetSimulation.ts`、為替 `forex.ts` など)。
 - 株価・為替の更新: `app/api/*/refresh/route.ts`(`lib/yahooFinance.ts` を使う)。
 - テーブル定義・変更の SQL: `supabase/*.sql`。テーブルを変えるときは、ここに SQL を追加する。型は `types/database.ts`。
 - 設計メモ: `docs/superpowers/specs/`。
 - `streamlit_backup/`: 旧 Streamlit 版。参照用で、変更しない。
+- `scripts/upsert-asset-balances.mjs`: 資産推移シミュレーションの基準データ(評価額など)を書き込む。毎月の定期タスクから使う。
 - `.github/workflows/keep_alive.yml`: Supabase が休止しないように定期的にアクセスする。
 
 ## 個人データの扱い(公開リポジトリ)
