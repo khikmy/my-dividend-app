@@ -1,9 +1,9 @@
 -- 資産推移シミュレーション用の「口座の基準データ」。Supabase の SQL Editor で実行してください。
 -- 口座ごとに、ある月末時点の元本(累計投資額)と評価額を入れる。どちらか片方だけでもよい。
---   account: 'nisa'(新NISA。元本は自動計算するので評価額だけ使う) / 'old_nisa'(旧つみたてNISA) / 'tokutei'(特定口座) / 'ideco'
---   iDeCo の元本は、基準月より後の資産管理の実績(投資・貯金額 / iDeCo)を自動で足す
+--   account: 'nisa'(新NISA。元本は自動計算するので評価額だけ使う) / 'old_nisa'(旧つみたてNISA) / 'tokutei'(特定口座) / 'ideco' / 'savings'(貯金。残高を元本に入れる)
+--   iDeCo・貯金の元本は、基準月より後の資産管理の実績(投資・貯金額 / iDeCo・貯金)を自動で足す
 create table if not exists asset_balances (
-  account text not null check (account in ('nisa', 'old_nisa', 'tokutei', 'ideco')),
+  account text not null check (account in ('nisa', 'old_nisa', 'tokutei', 'ideco', 'savings')),
   month_key text not null,        -- 'YYYY-MM'(その月末時点)
   principal bigint,               -- 元本
   market_value bigint,            -- 評価額

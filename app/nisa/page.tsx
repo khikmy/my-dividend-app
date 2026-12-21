@@ -28,7 +28,7 @@ import {
   formatDuration,
   monthDiff,
 } from '@/lib/nisa';
-import { IDECO_LABEL } from '@/lib/assetSimulation';
+import { IDECO_LABEL, SAVINGS_LABEL } from '@/lib/assetSimulation';
 import AssetSimulation from './AssetSimulation';
 
 const COLOR_TSUMITATE = '#2f9e6b';
@@ -220,7 +220,7 @@ export default function NisaPage() {
         .from('expense_items')
         .select('month_key,region,label,amount')
         .eq('region', '投資・貯金額')
-        .in('label', [TSUMITATE_LABEL, GROWTH_LABEL, IDECO_LABEL]);
+        .in('label', [TSUMITATE_LABEL, GROWTH_LABEL, IDECO_LABEL, SAVINGS_LABEL]);
       if (error) setError(error.message);
       else setRows((data ?? []) as ExpenseRow[]);
       setLoading(false);

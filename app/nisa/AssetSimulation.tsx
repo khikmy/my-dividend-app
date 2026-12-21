@@ -216,10 +216,18 @@ export default function AssetSimulation({
           </div>
         </div>
         <p className="text-xs text-slate-500 leading-relaxed">
-          毎月の積立: 新NISA {yen(sim.pace.nisa)}(枠が埋まったら同じ額を特定口座へ)、iDeCo {yen(sim.pace.ideco)}。
-          どちらも資産管理の直近の実績です。旧つみたてNISAは追加投資なしで運用だけ続けます。税金・手数料は考えていません。
+          毎月の積立: 新NISA {yen(sim.pace.nisa)}(枠が埋まったら同じ額を特定口座へ)、iDeCo {yen(sim.pace.ideco)}、
+          貯金 {yen(sim.pace.savings)}。どれも資産管理の直近の実績です。貯金は利回りをかけず、引き出しも考えていません。
+          旧つみたてNISAは追加投資なしで運用だけ続けます。税金・手数料は考えていません。
         </p>
       </div>
+
+      {sim.negativeAccounts.length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3">
+          {sim.negativeAccounts.map(accountLabel).join('・')}
+          は、取り崩しを差し引くと残高がマイナスになるため0円で表示しています。下の「口座の基準データ」に、ある月末時点の残高を入れてください。
+        </div>
+      )}
 
       {/* まとめ */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -402,7 +410,8 @@ function BalanceEditor({
         <h2 className="text-base font-bold text-slate-800">口座の基準データ</h2>
         <p className="text-xs text-slate-500 mt-1 leading-relaxed">
           ある月末時点の元本と評価額を入れると、実績とシミュレーションの出発点に使います(どちらか片方だけでも可)。
-          旧つみたてNISA・特定口座は入力した元本がそのまま続きます。iDeCo は基準月より後の資産管理の実績を元本に足します。
+          旧つみたてNISA・特定口座は入力した元本がそのまま続きます。iDeCo・貯金は基準月より後の資産管理の実績を元本に足します
+          (貯金は残高を元本に入れてください)。
           新NISAの元本は「NISA計画」から自動で計算するので、評価額だけ入れてください。
         </p>
       </div>
