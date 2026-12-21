@@ -10,6 +10,8 @@ import {
   YAxis,
   Tooltip,
   CartesianGrid,
+  ReferenceLine,
+  ReferenceArea,
   Legend,
 } from 'recharts';
 import { supabase } from '@/lib/supabase';
@@ -18,6 +20,7 @@ import { ExpenseRow, monthKeyToDisplayLabel, parseMonthKey } from '@/lib/budget'
 import { NisaSummary } from '@/lib/nisa';
 import {
   ASSET_ACCOUNTS,
+  CHART_START_MONTH_KEY,
   AssetAccount,
   AssetBalanceRow,
   SimParams,
@@ -112,17 +115,18 @@ export default function AssetSimulation({
     [nisa, expenseRows, balances, currentMonthKey, params]
   );
 
-  // グラフは将来のシミュレーションなので、今月から描く(過去の実績は今月の値の計算にだけ使う)
+  // グラフは開始月(固定)から描く。開始月〜先月は実績、今月から先は予測
+  const chartStart = CHART_START_MONTH_KEY < currentMonthKey ? CHART_START_MONTH_KEY : currentMonthKey;
   const chartData = useMemo(
     () =>
-      sim.months.filter((m) => m.monthKey >= currentMonthKey).map((m) => ({
+      sim.months.filter((m) => m.monthKey >= chartStart).map((m) => ({
         m: m.monthKey,
         projected: m.projected,
         ...m.value,
         principalTotal: m.principalTotal,
         total: m.total,
       })),
-    [sim, currentMonthKey]
+    [sim, chartStart]
   );
 
   function setRate(pctValue: number) {
@@ -135,6 +139,8 @@ export default function AssetSimulation({
   const currentGain = sim.current.total - sim.current.principalTotal;
   const endGain = sim.end.total - sim.end.principalTotal;
   const ratePct = Math.round(params.annualRate * 1000) / 10;
+  const lastKey = chartData[chartData.length - 1]?.m;
+  const hasActual = chartStart < currentMonthKey;
 
   return (
     <div className="space-y-6">
@@ -242,7 +248,10 @@ export default function AssetSimulation({
       <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm">
         <h2 className="text-base font-bold text-slate-800 mb-1">資産額の推移</h2>
         <p className="text-xs text-slate-500 mb-4">
-          今月の資産額から、利回り{ratePct}%で運用した場合の予測です。点線は元本の合計。
+          {hasActual
+            ? `${monthKeyToDisplayLabel(chartStart)}から先月までは実績(毎月1日に取り込んだ評価額)、今月から先は利回り${ratePct}%で運用した場合の予測です。`
+            : `今月の資産額から、利回り${ratePct}%で運用した場合の予測です。`}
+          点線は元本の合計。
         </p>
         <div className="h-80 w-full">
           <ResponsiveContainer width="100%" height="100%">
@@ -259,11 +268,22 @@ export default function AssetSimulation({
                 formatter={(val: number, name: string) => [yen(Math.round(val)), name]}
                 labelFormatter={(l: string) => {
                   const p = chartData.find((d) => d.m === l);
-                  return `${l.replace('-', '年')}月${p?.projected ? '(予測)' : '(今月)'} 合計 ${yen(Math.round(p?.total ?? 0))}`;
+                  const kind = p?.projected ? '(予測)' : l === currentMonthKey ? '(今月)' : '(実績)';
+                  return `${l.replace('-', '年')}月${kind} 合計 ${yen(Math.round(p?.total ?? 0))}`;
                 }}
                 contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: 12 }}
               />
               <Legend wrapperStyle={{ fontSize: 12 }} />
+              {hasActual && lastKey && (
+                <ReferenceArea x1={currentMonthKey} x2={lastKey} fill="#f1f5f9" fillOpacity={0.8} />
+              )}
+              {hasActual && (
+                <ReferenceLine
+                  x={currentMonthKey}
+                  stroke="#94a3b8"
+                  label={{ value: '今月', position: 'top', fontSize: 10, fill: '#64748b' }}
+                />
+              )}
               {ASSET_ACCOUNTS.map((a) => (
                 <Area
                   key={a.key}

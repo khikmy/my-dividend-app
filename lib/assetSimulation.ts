@@ -17,6 +17,9 @@ export const ASSET_ACCOUNTS: { key: AssetAccount; label: string; color: string; 
   { key: 'savings', label: '貯金', color: '#64748b', invested: false },
 ];
 
+/** 資産額の推移グラフの開始月。評価額の取り込みを始めた月で固定し、ここから先月までを実績として描く */
+export const CHART_START_MONTH_KEY = '2026-12';
+
 export const IDECO_LABEL = 'iDeCo';
 export const SAVINGS_LABEL = '貯金';
 const ACTUALS_REGION = '投資・貯金額';
