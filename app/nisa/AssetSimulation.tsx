@@ -151,6 +151,7 @@ export default function AssetSimulation({
 
   const curYear = parseMonthKey(currentMonthKey).year;
   const endLabel = monthKeyToDisplayLabel(sim.end.monthKey);
+  const currentLabel = monthKeyToDisplayLabel(currentMonthKey);
   const currentGain = sim.current.total - sim.current.principalTotal;
   const endGain = sim.end.total - sim.end.principalTotal;
   const ratePct = Math.round(params.annualRate * 1000) / 10;
@@ -253,11 +254,15 @@ export default function AssetSimulation({
 
       {/* まとめ */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <BigStat label="今の資産額" value={man(sim.current.total)} sub={`元本 ${man(sim.current.principalTotal)}`} />
         <BigStat
-          label="今の含み益"
+          label={`資産額(${currentLabel}時点)`}
+          value={man(sim.current.total)}
+          sub={`元本 ${man(sim.current.principalTotal)}`}
+        />
+        <BigStat
+          label={`運用益(${currentLabel}時点)`}
           value={man(currentGain)}
-          sub={currentGain === 0 ? '評価額の入力なし' : '入力した評価額から'}
+          sub={currentGain === 0 ? '評価額なし' : '評価額 − 元本'}
         />
         <BigStat
           label={`${params.years}年後の資産額`}
@@ -275,14 +280,7 @@ export default function AssetSimulation({
 
       {/* グラフ */}
       <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm">
-        <h2 className="text-base font-bold text-slate-800 mb-1">資産額の推移</h2>
-        <p className="text-xs text-slate-500 mb-4">
-          {hasActual
-            ? `${monthKeyToDisplayLabel(chartStart)}から先月までは実績(毎月1日に取り込んだ評価額)、今月から先は利回り${ratePct}%で運用した場合の予測です。`
-            : `今月の資産額から、利回り${ratePct}%で運用した場合の予測です。`}
-          {stopInvesting ? '来月から投資の積立をやめた場合です。' : ''}
-          黒の点線は元本の合計、赤の点線は{altLabel}の資産額の合計です。
-        </p>
+        <h2 className="text-base font-bold text-slate-800 mb-4">資産額の推移</h2>
         <div className="h-80 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={chartData} margin={{ top: 22, right: 16, bottom: 0, left: 8 }}>
