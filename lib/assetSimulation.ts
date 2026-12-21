@@ -1,6 +1,7 @@
 // 資産推移シミュレーション(新NISA・旧つみたてNISA・特定口座・iDeCo・貯金)の純粋関数群。
 // 実績: 元本は資産管理の実績と「口座の基準データ」(asset_balances)から集計し、
 //       評価額は基準データに入力があればそれを使う(入力がなければ元本と同じ)。
+//       2つの基準データの間は直線で補間する。
 // 予測: 今月の資産額から、想定年間利回りで毎月複利運用しながら積立を足していく(貯金は利回りなし)。
 import { ExpenseRow, parseMonthKey, shiftMonthKey } from '@/lib/budget';
 import { NISA_START_MONTH_KEY, NisaSummary } from '@/lib/nisa';
@@ -103,31 +104,64 @@ export function buildAssetSimulation(
   }
   for (const { key } of tracked) if (latest[key]) pace[key] = contrib.get(latest[key])![key];
 
-  // ── 基準データ(口座×月) ──
-  const snap = new Map<string, AssetBalanceRow>();
-  for (const b of balances) if (b.month_key <= currentMonthKey) snap.set(`${b.account}|${b.month_key}`, b);
-
-  const firstBalance = balances.reduce<string | null>(
-    (min, b) => (b.month_key <= currentMonthKey && (min == null || b.month_key < min) ? b.month_key : min),
-    null
-  );
+  // ── 基準データ(今月まで)を月順に ──
+  const used = balances
+    .filter((b) => b.month_key <= currentMonthKey)
+    .sort((a, b) => (a.month_key < b.month_key ? -1 : a.month_key > b.month_key ? 1 : 0));
+  const firstBalance = used[0]?.month_key ?? null;
   const startMonthKey = firstBalance && firstBalance < NISA_START_MONTH_KEY ? firstBalance : NISA_START_MONTH_KEY;
+  const monthKeys: string[] = [];
+  for (let mk = startMonthKey; mk <= currentMonthKey; mk = shiftMonthKey(mk, 1)) monthKeys.push(mk);
+  const indexOf = new Map(monthKeys.map((m, i) => [m, i]));
 
-  // ── 実績: 元本は積立を足し、基準データの元本があればその値に置き換える。
-  //    含み益(評価額 − 元本)は評価額の入力がある月に更新し、次の入力までは据え置く ──
+  // ── 実績の元本: 基準データの月はその値。2つの基準データの間は直線で補間する。
+  //    最初の基準データより前と最後の基準データより後は、資産管理の実績の積立を足す ──
+  const principalSeries = {} as Record<AssetAccount, number[]>;
+  const gainSeries = {} as Record<AssetAccount, number[]>;
+  for (const { key } of ASSET_ACCOUNTS) {
+    const pts =
+      key === 'nisa'
+        ? []
+        : used
+            .filter((b) => b.account === key && b.principal != null)
+            .map((b) => ({ i: indexOf.get(b.month_key)!, v: Number(b.principal) }));
+    const series: number[] = [];
+    let p = 0;
+    let j = 0;
+    monthKeys.forEach((mk, i) => {
+      if (j < pts.length && pts[j].i === i) p = pts[j++].v;
+      else if (j > 0 && j < pts.length) p = interpolate(pts[j - 1], pts[j], i);
+      else p += contrib.get(mk)?.[key] ?? 0;
+      series.push(p);
+    });
+    principalSeries[key] = series;
+
+    // 含み益(評価額 − 元本): 評価額の月はその差。2つの評価額の間は直線で補間し、
+    // 最初の評価額より前は0、最後の評価額より後は据え置く
+    const gpts = used
+      .filter((b) => b.account === key && b.market_value != null)
+      .map((b) => {
+        const i = indexOf.get(b.month_key)!;
+        return { i, v: Number(b.market_value) - series[i] };
+      });
+    let k = 0;
+    gainSeries[key] = monthKeys.map((_, i) => {
+      if (k < gpts.length && gpts[k].i === i) return gpts[k++].v;
+      if (k > 0 && k < gpts.length) return interpolate(gpts[k - 1], gpts[k], i);
+      return k > 0 ? gpts[k - 1].v : 0;
+    });
+  }
+
   const months: SimMonth[] = [];
   const principal = zero();
   const gain = zero();
-  for (let mk = startMonthKey; mk <= currentMonthKey; mk = shiftMonthKey(mk, 1)) {
-    const c = contrib.get(mk) ?? zero();
+  monthKeys.forEach((mk, i) => {
     for (const { key } of ASSET_ACCOUNTS) {
-      const b = snap.get(`${key}|${mk}`);
-      if (key !== 'nisa' && b?.principal != null) principal[key] = Number(b.principal);
-      else principal[key] += c[key];
-      if (b?.market_value != null) gain[key] = Number(b.market_value) - principal[key];
+      principal[key] = principalSeries[key][i];
+      gain[key] = gainSeries[key][i];
     }
     months.push(toSimMonth(mk, false, principal, gain));
-  }
+  });
 
   const currentPrincipal = { ...principal };
 
@@ -179,6 +213,10 @@ export function buildAssetSimulation(
     nisaFullMonthKey: nisa.lifetimeFullMonthKey,
     negativeAccounts: ASSET_ACCOUNTS.filter((a) => currentPrincipal[a.key] < 0).map((a) => a.key),
   };
+}
+
+function interpolate(a: { i: number; v: number }, b: { i: number; v: number }, i: number): number {
+  return a.v + ((b.v - a.v) * (i - a.i)) / (b.i - a.i);
 }
 
 /** 表示用。マイナスは0にする(計算中の値はそのまま持ち越す) */
