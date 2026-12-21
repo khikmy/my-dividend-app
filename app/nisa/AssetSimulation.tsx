@@ -97,7 +97,7 @@ export default function AssetSimulation({
   async function loadBalances() {
     const { data, error } = await supabase
       .from('asset_balances')
-      .select('account,month_key,principal')
+      .select('account,month_key,principal,market_value')
       .order('month_key');
     if (error) setBalanceError(error.message);
     else {
@@ -134,6 +134,7 @@ export default function AssetSimulation({
 
   const curYear = parseMonthKey(currentMonthKey).year;
   const endLabel = monthKeyToDisplayLabel(sim.end.monthKey);
+  const currentGain = sim.current.total - sim.current.principalTotal;
   const endGain = sim.end.total - sim.end.principalTotal;
   const lastKey = chartData[chartData.length - 1]?.m;
   const ratePct = Math.round(params.annualRate * 1000) / 10;
@@ -230,11 +231,11 @@ export default function AssetSimulation({
 
       {/* まとめ */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <BigStat label="今の元本" value={man(sim.current.principalTotal)} sub="投資額の累計+貯金" />
+        <BigStat label="今の資産額" value={man(sim.current.total)} sub={`元本 ${man(sim.current.principalTotal)}`} />
         <BigStat
-          label="毎月の積立"
-          value={yen(sim.pace.nisa + sim.pace.ideco + sim.pace.savings)}
-          sub="新NISA・iDeCo・貯金"
+          label="今の含み益"
+          value={man(currentGain)}
+          sub={currentGain === 0 ? '評価額の入力なし' : '入力した評価額から'}
         />
         <BigStat label={`${params.years}年後の資産額`} value={man(sim.end.total)} sub={`${endLabel}・利回り${ratePct}%`} />
         <BigStat label={`${params.years}年後の運用益`} value={man(endGain)} sub={`元本 ${man(sim.end.principalTotal)}`} />
@@ -244,7 +245,7 @@ export default function AssetSimulation({
       <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm">
         <h2 className="text-base font-bold text-slate-800 mb-1">資産額の推移</h2>
         <p className="text-xs text-slate-500 mb-4">
-          今月までは実績(元本)、来月からは今月の元本を利回り{ratePct}%で運用した予測です。点線は元本の合計。
+          今月までは実績(評価額の入力がない口座は元本)、来月からは利回り{ratePct}%での予測です。点線は元本の合計。
         </p>
         <div className="h-80 w-full">
           <ResponsiveContainer width="100%" height="100%">
@@ -343,7 +344,7 @@ export default function AssetSimulation({
   );
 }
 
-/** 口座の基準データ(ある月末時点の元本)の入力。新NISAは自動計算なので対象外 */
+/** 口座の基準データ(ある月末時点の元本・評価額)の入力 */
 function BalanceEditor({
   balances,
   error,
@@ -356,6 +357,7 @@ function BalanceEditor({
   const [account, setAccount] = useState<AssetAccount>('old_nisa');
   const [monthKey, setMonthKey] = useState('');
   const [principal, setPrincipal] = useState('');
+  const [marketValue, setMarketValue] = useState('');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -365,20 +367,22 @@ function BalanceEditor({
   };
 
   async function save() {
-    const p = toNum(principal);
+    const p = account === 'nisa' ? null : toNum(principal);
+    const mv = toNum(marketValue);
     if (!/^\d{4}-\d{2}$/.test(monthKey)) return setMessage('基準月を入れてください');
-    if (p == null) return setMessage('元本を入れてください');
+    if (p == null && mv == null) return setMessage('元本か評価額のどちらかを入れてください');
     setSaving(true);
     const { error } = await supabase
       .from('asset_balances')
       .upsert(
-        { account, month_key: monthKey, principal: p, updated_at: new Date().toISOString() },
+        { account, month_key: monthKey, principal: p, market_value: mv, updated_at: new Date().toISOString() },
         { onConflict: 'account,month_key' }
       );
     setSaving(false);
     if (error) return setMessage(`保存に失敗しました: ${error.message}`);
     setMessage(`${accountLabel(account)}(${monthKey.replace('-', '/')})を保存しました`);
     setPrincipal('');
+    setMarketValue('');
     await onSaved();
   }
 
@@ -393,7 +397,8 @@ function BalanceEditor({
   function edit(b: AssetBalanceRow) {
     setAccount(b.account);
     setMonthKey(b.month_key);
-    setPrincipal(String(b.principal));
+    setPrincipal(b.principal != null ? String(b.principal) : '');
+    setMarketValue(b.market_value != null ? String(b.market_value) : '');
     setMessage(null);
   }
 
@@ -404,10 +409,11 @@ function BalanceEditor({
       <div>
         <h2 className="text-base font-bold text-slate-800">口座の基準データ</h2>
         <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-          ある月末時点の元本を入れると、実績とシミュレーションの出発点に使います(貯金は残高を入れてください)。
-          旧つみたてNISA・特定口座は入力した元本がそのまま続きます。iDeCo・貯金は基準月より後の資産管理の実績を足します。
-          2つの基準月の間は直線でつなぎます(毎月一定額の積立なら「開始前の月に0円」と「途中の月の元本」の2行で表せます)。
-          新NISAは「NISA計画」から自動で計算するので入力は不要です。
+          ある月末時点の元本と評価額を入れると、実績とシミュレーションの出発点に使います(どちらか片方だけでも可)。
+          旧つみたてNISA・特定口座は入力した元本がそのまま続きます。iDeCo・貯金は基準月より後の資産管理の実績を元本に足します
+          (貯金は残高を元本に入れてください)。2つの基準月の間は、元本・評価額とも直線でつなぎます
+          (毎月一定額の積立なら「開始前の月に0円」と「途中の月の元本」の2行で表せます)。
+          新NISAの元本は「NISA計画」から自動で計算するので、評価額だけ入れてください。
         </p>
       </div>
 
@@ -419,7 +425,7 @@ function BalanceEditor({
         </div>
       )}
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-end">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 items-end">
         <div>
           <label className="block text-xs font-semibold text-slate-500 mb-1">口座</label>
           <select
@@ -427,7 +433,7 @@ function BalanceEditor({
             onChange={(e) => setAccount(e.target.value as AssetAccount)}
             className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
           >
-            {ASSET_ACCOUNTS.filter((a) => a.key !== 'nisa').map((a) => (
+            {ASSET_ACCOUNTS.map((a) => (
               <option key={a.key} value={a.key}>
                 {a.label}
               </option>
@@ -447,8 +453,19 @@ function BalanceEditor({
           <label className="block text-xs font-semibold text-slate-500 mb-1">元本(円)</label>
           <input
             inputMode="numeric"
-            value={principal}
+            value={account === 'nisa' ? '' : principal}
+            disabled={account === 'nisa'}
+            placeholder={account === 'nisa' ? '自動計算' : ''}
             onChange={(e) => setPrincipal(e.target.value)}
+            className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-right disabled:bg-slate-100"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-slate-500 mb-1">評価額(円)</label>
+          <input
+            inputMode="numeric"
+            value={marketValue}
+            onChange={(e) => setMarketValue(e.target.value)}
             className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-right"
           />
         </div>
@@ -465,12 +482,13 @@ function BalanceEditor({
 
       {balances.length > 0 && (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm min-w-[360px]">
+          <table className="w-full text-sm min-w-[480px]">
             <thead>
               <tr className="text-xs text-slate-500 border-b border-slate-200">
                 <th className="text-left font-semibold pb-2">口座</th>
                 <th className="text-left font-semibold pb-2">基準月</th>
                 <th className="text-right font-semibold pb-2">元本</th>
+                <th className="text-right font-semibold pb-2">評価額</th>
                 <th className="pb-2" />
               </tr>
             </thead>
@@ -479,7 +497,8 @@ function BalanceEditor({
                 <tr key={`${b.account}|${b.month_key}`} className="border-b border-slate-100 last:border-0">
                   <td className="py-2 font-semibold text-slate-700">{accountLabel(b.account)}</td>
                   <td className="py-2 text-slate-600">{b.month_key.replace('-', '/')}</td>
-                  <td className="py-2 text-right">{yen(Number(b.principal))}</td>
+                  <td className="py-2 text-right">{b.principal != null ? yen(Number(b.principal)) : '-'}</td>
+                  <td className="py-2 text-right">{b.market_value != null ? yen(Number(b.market_value)) : '-'}</td>
                   <td className="py-2 text-right whitespace-nowrap">
                     <button
                       type="button"
