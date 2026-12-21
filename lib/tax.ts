@@ -203,9 +203,11 @@ export function calculateTax(params: TaxCalculationParams): TaxCalculationResult
   const residence_tax = residence_income_tax_final + residence_per_capita - wari_surplus;
 
   // 消費税。令和8年分までは2割特例(売上税額の20%=税抜売上の2%)。令和7年分の申告書(納付151,900円)と一致を確認済み。
-  // 令和9年分からは2割特例がないため、簡易課税の第5種(みなし仕入率50%: 税抜売上の10%×50%=5%)で見積もる(要・届出)
+  // 令和9年分・令和10年分は3割特例(令和8年度税制改正で新設・個人事業者のみ・届出不要。売上税額の30%=税抜売上の3%)。
+  // 要件は基準期間(2年前)の課税売上高1,000万円以下。2025年分(税抜760万円)で満たすことを確認済み
+  // 令和11年分以降は特例がないため、簡易課税の第5種(みなし仕入率50%: 税抜売上の5%)で見積もる(要・届出)
   // 申告書と同じ手順: 課税標準額(税抜売上・1,000円未満切捨)×7.8%×納付割合 → 国税を100円未満切捨 → 地方消費税(国税×22/78)を100円未満切捨
-  const consumption_ratio = year <= 2026 ? 0.2 : 0.5;
+  const consumption_ratio = year <= 2026 ? 0.2 : year <= 2028 ? 0.3 : 0.5;
   const taxable_sales = Math.floor(sales / 1.1 / 1000) * 1000;
   const consumption_national = Math.floor((taxable_sales * 0.078 * consumption_ratio) / 100) * 100;
   const consumption_local = Math.floor(((consumption_national * 22) / 78) / 100) * 100;
