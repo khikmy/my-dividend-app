@@ -61,7 +61,8 @@ function loadParams(): SimParams {
   if (typeof window === 'undefined') return DEFAULT_PARAMS;
   try {
     const raw = window.localStorage.getItem(PARAMS_STORAGE_KEY);
-    return raw ? { ...DEFAULT_PARAMS, ...JSON.parse(raw) } : DEFAULT_PARAMS;
+    // iDeCo の拠出を続ける最後の年は画面から外したので、保存済みの値があっても期間の最後まで続ける
+    return raw ? { ...DEFAULT_PARAMS, ...JSON.parse(raw), idecoEndYear: null } : DEFAULT_PARAMS;
   } catch {
     return DEFAULT_PARAMS;
   }
@@ -158,7 +159,7 @@ export default function AssetSimulation({
       {/* 条件 */}
       <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
         <h2 className="text-base font-bold text-slate-800">シミュレーションの条件</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-500 mb-1">想定年間利回り</label>
             <div className="flex items-center gap-2">
@@ -208,25 +209,6 @@ export default function AssetSimulation({
                 </option>
               ))}
             </select>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1">iDeCoの拠出を続ける最後の年</label>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                inputMode="numeric"
-                min={curYear}
-                max={curYear + 60}
-                placeholder="期間の最後まで"
-                value={params.idecoEndYear ?? ''}
-                onChange={(e) => {
-                  const v = parseInt(e.target.value, 10);
-                  setParams((p) => ({ ...p, idecoEndYear: Number.isFinite(v) ? v : null }));
-                }}
-                className="w-36 border border-slate-300 rounded-lg px-3 py-2 text-sm text-right"
-              />
-              <span className="text-sm text-slate-600">年</span>
-            </div>
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-500 mb-1">今後の投資の積立</label>
