@@ -14,7 +14,7 @@ export const ASSET_TYPES: { key: AssetType; label: string; color: string; invest
   { key: 'ideco', label: 'iDeCo', color: '#8b5cf6', invested: true },
   { key: 'fund', label: '投資信託', color: '#2f9e6b', invested: true },
   { key: 'stock', label: '個別株', color: '#4a68c4', invested: true },
-  { key: 'savings', label: '貯金', color: '#64748b', invested: false },
+  { key: 'savings', label: '貯金', color: '#cc8500', invested: false },
 ];
 
 /** 基準データの口座(新NISAは枠ごと) */
