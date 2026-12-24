@@ -134,6 +134,7 @@ export default function AssetSimulation({
         .map((m, i) => ({
           m: m.monthKey,
           projected: m.projected,
+          planned: m.planned,
           ...m.value,
           principalTotal: m.principalTotal,
           total: m.total,
@@ -285,7 +286,7 @@ export default function AssetSimulation({
                 formatter={(val: number, name: string) => [yen(Math.round(val)), name]}
                 labelFormatter={(l: string) => {
                   const p = chartData.find((d) => d.m === l);
-                  const kind = p?.projected ? '(予測)' : l === currentMonthKey ? '(今月)' : '(実績)';
+                  const kind = p?.planned ? '(入力値)' : p?.projected ? '(予測)' : l === currentMonthKey ? '(今月)' : '(実績)';
                   return `${l.replace('-', '年')}月${kind} 合計 ${yen(Math.round(p?.total ?? 0))}`;
                 }}
                 contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: 12 }}

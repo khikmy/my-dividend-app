@@ -281,6 +281,7 @@ function NisaPlan({ s }: { s: NisaSummary }) {
         growth: m.growthCum,
         tsumitate: m.tsumitateCum,
         projected: m.projected,
+        planned: m.planned,
       })),
     [s]
   );
@@ -360,7 +361,7 @@ function NisaPlan({ s }: { s: NisaSummary }) {
                 formatter={(val: number, name: string) => [yen(val), name]}
                 labelFormatter={(l: string) => {
                   const p = chartData.find((d) => d.m === l);
-                  return `${l.replace('-', '年')}月${p?.projected ? '(予測)' : ''}`;
+                  return `${l.replace('-', '年')}月${p?.planned ? '(入力値)' : p?.projected ? '(予測)' : ''}`;
                 }}
                 contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: 12 }}
               />
