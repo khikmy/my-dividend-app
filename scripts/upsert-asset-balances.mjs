@@ -8,7 +8,8 @@
 //   {
 //     "month_key": "2026-12",               // その月末時点として保存する
 //     "accounts": {
-//       "nisa":     { "mv_jpy": 0, "mv_usd": 0 },                       // 新NISA。元本はアプリが計算するので評価額だけ
+//       "nisa_tsumitate": { "mv_jpy": 0 },                              // 新NISAのつみたて投資枠。元本はアプリが計算するので評価額だけ
+//       "nisa_growth":    { "mv_jpy": 0, "mv_usd": 0 },                 // 新NISAの成長投資枠。同上
 //       "old_nisa": { "principal_jpy": 0, "mv_jpy": 0 },                // 旧つみたてNISA
 //       "tokutei":  { "principal_jpy": 0, "principal_usd": 0, "mv_jpy": 0, "mv_usd": 0 },
 //       "ideco":    { "mv_jpy": 0 },                                    // 元本はアプリが計算するので評価額だけ
@@ -21,7 +22,7 @@
 import fs from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 
-const ACCOUNTS = ['nisa', 'old_nisa', 'tokutei', 'ideco', 'savings'];
+const ACCOUNTS = ['nisa_tsumitate', 'nisa_growth', 'old_nisa', 'tokutei', 'ideco', 'savings'];
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 function loadEnv() {

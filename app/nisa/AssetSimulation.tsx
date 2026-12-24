@@ -19,9 +19,9 @@ import { yen } from '@/components/StatCard';
 import { ExpenseRow, monthKeyToDisplayLabel, parseMonthKey } from '@/lib/budget';
 import { NisaSummary } from '@/lib/nisa';
 import {
-  ASSET_ACCOUNTS,
+  ASSET_TYPES,
   CHART_START_MONTH_KEY,
-  AssetAccount,
+  AssetType,
   AssetBalanceRow,
   SimParams,
   buildAssetSimulation,
@@ -43,8 +43,8 @@ function axisMan(v: number): string {
   return v >= 100_000_000 ? `${v / 100_000_000}億` : `${v / 10_000}万`;
 }
 
-function accountLabel(key: AssetAccount): string {
-  return ASSET_ACCOUNTS.find((a) => a.key === key)?.label ?? key;
+function typeLabel(key: AssetType): string {
+  return ASSET_TYPES.find((a) => a.key === key)?.label ?? key;
 }
 
 function BigStat({ label, value, sub }: { label: string; value: string; sub?: React.ReactNode }) {
@@ -245,9 +245,9 @@ export default function AssetSimulation({
         </div>
       </div>
 
-      {sim.negativeAccounts.length > 0 && (
+      {sim.negativeTypes.length > 0 && (
         <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm rounded-xl px-4 py-3">
-          {sim.negativeAccounts.map(accountLabel).join('・')}
+          {sim.negativeTypes.map(typeLabel).join('・')}
           は、取り崩しを差し引くと残高がマイナスになるため0円で表示しています。毎月1日の取り込みで残高が入ると正しくなります。
         </div>
       )}
@@ -302,7 +302,7 @@ export default function AssetSimulation({
                   label={{ value: '今月', position: 'top', fontSize: 10, fill: '#64748b' }}
                 />
               )}
-              {ASSET_ACCOUNTS.map((a) => (
+              {ASSET_TYPES.map((a) => (
                 <Area
                   key={a.key}
                   type="monotone"
@@ -340,12 +340,12 @@ export default function AssetSimulation({
 
       {/* 節目の表 */}
       <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm overflow-x-auto">
-        <h2 className="text-base font-bold text-slate-800 mb-3">口座別の資産額</h2>
-        <table className="w-full text-sm min-w-[640px]">
+        <h2 className="text-base font-bold text-slate-800 mb-3">種類別の資産額</h2>
+        <table className="w-full text-sm min-w-[600px]">
           <thead>
             <tr className="text-xs text-slate-500 border-b border-slate-200">
               <th className="text-left font-semibold pb-2">時点</th>
-              {ASSET_ACCOUNTS.map((a) => (
+              {ASSET_TYPES.map((a) => (
                 <th key={a.key} className="text-right font-semibold pb-2">
                   {a.label}
                 </th>
@@ -362,7 +362,7 @@ export default function AssetSimulation({
                   {years === 0 ? '今月' : `${years}年後`}
                   <span className="text-xs text-slate-400 ml-1">{month.monthKey.replace('-', '/')}</span>
                 </td>
-                {ASSET_ACCOUNTS.map((a) => (
+                {ASSET_TYPES.map((a) => (
                   <td key={a.key} className="py-2 text-right">
                     {man(month.value[a.key])}
                   </td>
