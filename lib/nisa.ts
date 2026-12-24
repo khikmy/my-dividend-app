@@ -53,8 +53,8 @@ export interface NisaSummary {
   growthTotal: number;
   total: number;
   yearly: NisaYear[];
-  /** 来月以降の毎月の投資額(つみたて + 成長)。枠の上限で頭打ちにする前の金額 */
-  futureAmount: (monthKey: string) => number;
+  /** 来月以降の毎月の投資額。枠の上限で頭打ちにする前の金額 */
+  futureAmount: (monthKey: string) => { tsumitate: number; growth: number };
   /** 生涯1,800万円が埋まる月(ペース0などで埋まらなければ null) */
   lifetimeFullMonthKey: string | null;
   /** 成長投資枠1,200万円が埋まる月(生涯枠が先に埋まるなら null) */
@@ -206,7 +206,7 @@ export function buildNisaSummary(rows: ExpenseRow[], currentMonthKey: string): N
     growthTotal,
     total: tsumitateTotal + growthTotal,
     yearly,
-    futureAmount: (monthKey) => futureT.at(monthKey) + futureG.at(monthKey),
+    futureAmount: (monthKey) => ({ tsumitate: futureT.at(monthKey), growth: futureG.at(monthKey) }),
     lifetimeFullMonthKey,
     growthFullMonthKey,
     growthAtLifetimeFull,
