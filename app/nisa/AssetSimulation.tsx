@@ -291,10 +291,7 @@ export default function AssetSimulation({
                 }}
                 contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: 12 }}
               />
-              <Legend
-                wrapperStyle={{ fontSize: 12 }}
-                formatter={(name: string) => <span className="text-slate-600">{name}</span>}
-              />
+              <Legend wrapperStyle={{ fontSize: 12 }} />
               {hasActual && lastKey && (
                 <ReferenceArea x1={currentMonthKey} x2={lastKey} fill="#f1f5f9" fillOpacity={0.8} />
               )}
@@ -314,8 +311,7 @@ export default function AssetSimulation({
                   stackId="1"
                   stroke={a.color}
                   fill={a.color}
-                  fillOpacity={0.7}
-                  legendType="square"
+                  fillOpacity={0.35}
                 />
               ))}
               <Line
@@ -324,16 +320,16 @@ export default function AssetSimulation({
                 name="元本(合計)"
                 stroke="#0f172a"
                 strokeDasharray="5 4"
-                strokeWidth={2}
+                strokeWidth={1.5}
                 dot={false}
               />
               <Line
                 type="monotone"
                 dataKey="altTotal"
                 name={`${altLabel}(合計)`}
-                stroke="#b91c1c"
+                stroke="#e0554a"
                 strokeDasharray="2 3"
-                strokeWidth={2.5}
+                strokeWidth={1.5}
                 dot={false}
                 connectNulls={false}
               />
