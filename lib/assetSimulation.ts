@@ -3,8 +3,9 @@
 //       評価額は基準データに入力があればそれを使う(入力がなければ元本と同じ)。
 //       2つの基準データの間は直線で補間する。
 // 予測: 今月の資産額から、想定年間利回りで毎月複利運用しながら積立を足していく(貯金は利回りなし)。
+//       積立額は、資産管理に入力済みの月はその金額、入力がない月は最後に入力した金額を使う。
 import { ExpenseRow, parseMonthKey, shiftMonthKey } from '@/lib/budget';
-import { NISA_START_MONTH_KEY, NisaSummary } from '@/lib/nisa';
+import { GROWTH_LABEL, NISA_START_MONTH_KEY, NisaSummary, TSUMITATE_LABEL, futureAmounts } from '@/lib/nisa';
 
 export type AssetAccount = 'nisa' | 'old_nisa' | 'tokutei' | 'ideco' | 'savings';
 
@@ -49,6 +50,8 @@ type PerAccount = Record<AssetAccount, number>;
 export interface SimMonth {
   monthKey: string;
   projected: boolean;
+  /** 予測のうち、資産管理に入力済みの金額を積立に使った月か */
+  planned: boolean;
   /** 資産額(実績は評価額ベース、予測は運用込み) */
   value: PerAccount;
   principal: PerAccount;
@@ -62,8 +65,6 @@ export interface SimResult {
   end: SimMonth;
   /** 5年ごとの予測(期間の最後を含む) */
   milestones: { years: number; month: SimMonth }[];
-  /** 予測に使う毎月の積立額 */
-  pace: { nisa: number; ideco: number; savings: number };
   /** 新NISAの生涯枠が埋まり、特定口座への積立に切り替わる月 */
   nisaFullMonthKey: string | null;
   /** 今月の元本がマイナスの口座(取り崩しがあるのに基準データの残高がない)。表示は0にしている */
@@ -93,7 +94,7 @@ export function buildAssetSimulation(
     return c;
   };
   for (const m of nisa.actual) contribAt(m.monthKey).nisa += m.tsumitate + m.growth;
-  // iDeCo・貯金は資産管理の実績。予測の月額は、実績の行がある直近の月の金額
+  // iDeCo・貯金は資産管理の実績。来月以降に入力がなければ、実績の行がある直近の月の金額を続ける
   const tracked: { key: 'ideco' | 'savings'; label: string }[] = [
     { key: 'ideco', label: IDECO_LABEL },
     { key: 'savings', label: SAVINGS_LABEL },
@@ -165,7 +166,7 @@ export function buildAssetSimulation(
       principal[key] = principalSeries[key][i];
       gain[key] = gainSeries[key][i];
     }
-    months.push(toSimMonth(mk, false, principal, gain));
+    months.push(toSimMonth(mk, false, false, principal, gain));
   });
 
   const currentPrincipal = { ...principal };
@@ -175,7 +176,13 @@ export function buildAssetSimulation(
   const value = zero();
   for (const { key } of ASSET_ACCOUNTS) value[key] = principal[key] + gain[key];
   const nisaProjection = new Map(nisa.projection.map((m) => [m.monthKey, m.tsumitate + m.growth]));
-  const nisaPace = nisa.pace.tsumitate + nisa.pace.growth;
+  const futureIdeco = futureAmounts(expenseRows, IDECO_LABEL, currentMonthKey, pace.ideco);
+  const futureSavings = futureAmounts(expenseRows, SAVINGS_LABEL, currentMonthKey, pace.savings);
+  const plannedMonths = new Set(
+    expenseRows
+      .filter((r) => r.region === ACTUALS_REGION && [TSUMITATE_LABEL, GROWTH_LABEL, IDECO_LABEL, SAVINGS_LABEL].includes(r.label))
+      .map((r) => r.month_key)
+  );
   const totalMonths = Math.max(0, Math.round(params.years * 12));
 
   let mk = currentMonthKey;
@@ -188,9 +195,9 @@ export function buildAssetSimulation(
     const add: PerAccount = {
       nisa: stop ? 0 : nisaIn,
       old_nisa: 0,
-      tokutei: stop ? 0 : Math.max(0, nisaPace - nisaIn),
-      ideco: !stop && (params.idecoEndYear == null || year <= params.idecoEndYear) ? pace.ideco : 0,
-      savings: pace.savings,
+      tokutei: stop ? 0 : Math.max(0, nisa.futureAmount(mk) - nisaIn),
+      ideco: !stop && (params.idecoEndYear == null || year <= params.idecoEndYear) ? futureIdeco.at(mk) : 0,
+      savings: futureSavings.at(mk),
     };
     for (const { key, invested } of ASSET_ACCOUNTS) {
       value[key] = value[key] * (invested ? 1 + rm : 1) + add[key];
@@ -198,7 +205,8 @@ export function buildAssetSimulation(
     }
     const g = zero();
     for (const { key } of ASSET_ACCOUNTS) g[key] = value[key] - principal[key];
-    months.push(toSimMonth(mk, true, principal, g));
+    // 積立をやめる場合は入力値どおりではないので、入力値の月として扱わない
+    months.push(toSimMonth(mk, true, !stop && plannedMonths.has(mk), principal, g));
   }
 
   const current = months.find((m) => m.monthKey === currentMonthKey)!;
@@ -215,7 +223,6 @@ export function buildAssetSimulation(
     current,
     end,
     milestones,
-    pace: { nisa: nisaPace, ...pace },
     nisaFullMonthKey: nisa.lifetimeFullMonthKey,
     negativeAccounts: ASSET_ACCOUNTS.filter((a) => currentPrincipal[a.key] < 0).map((a) => a.key),
   };
@@ -226,7 +233,13 @@ function interpolate(a: { i: number; v: number }, b: { i: number; v: number }, i
 }
 
 /** 表示用。マイナスは0にする(計算中の値はそのまま持ち越す) */
-function toSimMonth(monthKey: string, projected: boolean, principal: PerAccount, gain: PerAccount): SimMonth {
+function toSimMonth(
+  monthKey: string,
+  projected: boolean,
+  planned: boolean,
+  principal: PerAccount,
+  gain: PerAccount
+): SimMonth {
   const value = zero();
   const shown = zero();
   for (const { key } of ASSET_ACCOUNTS) {
@@ -236,6 +249,7 @@ function toSimMonth(monthKey: string, projected: boolean, principal: PerAccount,
   return {
     monthKey,
     projected,
+    planned,
     value,
     principal: shown,
     total: sum(value),

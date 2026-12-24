@@ -1,5 +1,6 @@
 // 新NISA(2024年〜)の投資推移を集計する純粋関数群。
 // 2025年9月までは申告どおりの定額、2025年10月以降は資産管理の実績(expense_items)を使う。
+// 来月以降の予測も、資産管理に入力済みの月はその金額を使い、入力がない月は最後に入力した金額を続ける。
 import { ExpenseRow, parseMonthKey, shiftMonthKey, toMonthKey } from '@/lib/budget';
 
 export const NISA_START_MONTH_KEY = '2024-01';
@@ -32,6 +33,8 @@ export interface NisaMonth {
   growthCum: number;
   /** 今月より先の予測値か */
   projected: boolean;
+  /** 予測のうち、資産管理に入力済みの金額を使った月か */
+  planned: boolean;
 }
 
 export interface NisaYear {
@@ -50,8 +53,8 @@ export interface NisaSummary {
   growthTotal: number;
   total: number;
   yearly: NisaYear[];
-  /** 予測に使う毎月の金額 */
-  pace: { tsumitate: number; growth: number };
+  /** 来月以降の毎月の投資額(つみたて + 成長)。枠の上限で頭打ちにする前の金額 */
+  futureAmount: (monthKey: string) => number;
   /** 生涯1,800万円が埋まる月(ペース0などで埋まらなければ null) */
   lifetimeFullMonthKey: string | null;
   /** 成長投資枠1,200万円が埋まる月(生涯枠が先に埋まるなら null) */
@@ -73,6 +76,29 @@ function actualAmount(rows: ExpenseRow[], monthKey: string, label: string): numb
   return hit.reduce((s, r) => s + (Number(r.amount) || 0), 0);
 }
 
+/** 来月以降の毎月の金額。入力がある月はその値、ない月は直前の入力値(1つもなければ initial)を続ける */
+export function futureAmounts(
+  rows: ExpenseRow[],
+  label: string,
+  currentMonthKey: string,
+  initial: number
+): { at: (monthKey: string) => number; has: (monthKey: string) => boolean; lastMonthKey: string | null } {
+  const inputs = new Map<string, number>();
+  for (const r of rows) {
+    if (r.region !== ACTUALS_REGION || r.label !== label || r.month_key <= currentMonthKey) continue;
+    inputs.set(r.month_key, (inputs.get(r.month_key) ?? 0) + (Number(r.amount) || 0));
+  }
+  const keys = [...inputs.keys()].sort();
+  return {
+    at: (monthKey) => {
+      const key = keys.filter((k) => k <= monthKey).pop();
+      return key ? inputs.get(key)! : initial;
+    },
+    has: (monthKey) => inputs.has(monthKey),
+    lastMonthKey: keys[keys.length - 1] ?? null,
+  };
+}
+
 /** 2つの月キーの差(月数)。to - from */
 export function monthDiff(from: string, to: string): number {
   const a = parseMonthKey(from);
@@ -84,7 +110,7 @@ export function buildNisaSummary(rows: ExpenseRow[], currentMonthKey: string): N
   const actual: NisaMonth[] = [];
   let tCum = 0;
   let gCum = 0;
-  // 予測ペースは、実績の行がある直近の月の金額
+  // 今月までの実績で、行がある直近の月の金額。来月以降に入力がなければこの金額を続ける
   let pace = { tsumitate: LEGACY_TSUMITATE, growth: LEGACY_GROWTH };
 
   for (let mk = NISA_START_MONTH_KEY; mk <= currentMonthKey; mk = shiftMonthKey(mk, 1)) {
@@ -103,7 +129,7 @@ export function buildNisaSummary(rows: ExpenseRow[], currentMonthKey: string): N
     }
     tCum += tsumitate;
     gCum += growth;
-    actual.push({ monthKey: mk, tsumitate, growth, tsumitateCum: tCum, growthCum: gCum, projected: false });
+    actual.push({ monthKey: mk, tsumitate, growth, tsumitateCum: tCum, growthCum: gCum, projected: false, planned: false });
   }
 
   const yearMap = new Map<number, NisaYear>();
@@ -117,6 +143,8 @@ export function buildNisaSummary(rows: ExpenseRow[], currentMonthKey: string): N
   const yearly = [...yearMap.values()].sort((a, b) => a.year - b.year);
 
   // ── 予測: 年間上限・成長の生涯上限・生涯合計の上限で頭打ちにしながら1か月ずつ積み上げる ──
+  const futureT = futureAmounts(rows, TSUMITATE_LABEL, currentMonthKey, pace.tsumitate);
+  const futureG = futureAmounts(rows, GROWTH_LABEL, currentMonthKey, pace.growth);
   const projection: NisaMonth[] = [];
   let lifetimeFullMonthKey: string | null = null;
   let growthFullMonthKey: string | null = null;
@@ -139,16 +167,26 @@ export function buildNisaSummary(rows: ExpenseRow[], currentMonthKey: string): N
       yearT = 0;
       yearG = 0;
     }
-    let g = Math.min(pace.growth, ANNUAL_LIMIT.growth - yearG, GROWTH_LIFETIME_LIMIT - gCum, LIFETIME_LIMIT - tCum - gCum);
+    let g = Math.min(futureG.at(mk), ANNUAL_LIMIT.growth - yearG, GROWTH_LIFETIME_LIMIT - gCum, LIFETIME_LIMIT - tCum - gCum);
     g = Math.max(0, g);
-    let t = Math.min(pace.tsumitate, ANNUAL_LIMIT.tsumitate - yearT, LIFETIME_LIMIT - tCum - gCum - g);
+    let t = Math.min(futureT.at(mk), ANNUAL_LIMIT.tsumitate - yearT, LIFETIME_LIMIT - tCum - gCum - g);
     t = Math.max(0, t);
-    if (g === 0 && t === 0 && pace.growth + pace.tsumitate === 0) break;
+    // この先ずっと0円なら打ち切る(後の月に入力があれば続ける)
+    const hasLaterInput = mk < (futureT.lastMonthKey ?? '') || mk < (futureG.lastMonthKey ?? '');
+    if (futureG.at(mk) + futureT.at(mk) === 0 && !hasLaterInput) break;
     yearT += t;
     yearG += g;
     tCum += t;
     gCum += g;
-    projection.push({ monthKey: toMonthKey(year, month), tsumitate: t, growth: g, tsumitateCum: tCum, growthCum: gCum, projected: true });
+    projection.push({
+      monthKey: toMonthKey(year, month),
+      tsumitate: t,
+      growth: g,
+      tsumitateCum: tCum,
+      growthCum: gCum,
+      projected: true,
+      planned: futureT.has(mk) || futureG.has(mk),
+    });
     if (growthFullMonthKey == null && gCum >= GROWTH_LIFETIME_LIMIT) growthFullMonthKey = mk;
     if (tCum + gCum >= LIFETIME_LIMIT) {
       lifetimeFullMonthKey = mk;
@@ -168,7 +206,7 @@ export function buildNisaSummary(rows: ExpenseRow[], currentMonthKey: string): N
     growthTotal,
     total: tsumitateTotal + growthTotal,
     yearly,
-    pace,
+    futureAmount: (monthKey) => futureT.at(monthKey) + futureG.at(monthKey),
     lifetimeFullMonthKey,
     growthFullMonthKey,
     growthAtLifetimeFull,
