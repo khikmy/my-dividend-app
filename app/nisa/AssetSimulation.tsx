@@ -16,7 +16,7 @@ import {
 } from 'recharts';
 import { supabase } from '@/lib/supabase';
 import { yen } from '@/components/StatCard';
-import { ExpenseRow, monthKeyToDisplayLabel, parseMonthKey } from '@/lib/budget';
+import { ExpenseRow, monthKeyToDisplayLabel, parseMonthKey, shiftMonthKey, toMonthKey } from '@/lib/budget';
 import { NisaSummary } from '@/lib/nisa';
 import {
   ASSET_TYPES,
@@ -29,7 +29,7 @@ import {
 
 const PARAMS_STORAGE_KEY = 'assetSimulation.params';
 const RATE_PRESETS = [3, 4, 5, 6, 7];
-const DEFAULT_PARAMS: SimParams = { annualRate: 0.05, years: 30, idecoEndYear: null, stopInvesting: false };
+const DEFAULT_PARAMS: SimParams = { annualRate: 0.05, years: 30, idecoEndYear: null, stopInvesting: false, stopMonthKey: null };
 
 /** 1,234万円 / 1.2億円 の形 */
 function man(n: number): string {
@@ -124,7 +124,12 @@ export default function AssetSimulation({
     () => buildAssetSimulation(nisa, expenseRows, balances, currentMonthKey, { ...params, stopInvesting: !stopInvesting }),
     [nisa, expenseRows, balances, currentMonthKey, params, stopInvesting]
   );
-  const altLabel = stopInvesting ? '積立を続けた場合' : '積立をやめた場合';
+  // 積立をやめる月は、今月〜予測する期間の最後の月の中から選ぶ(保存した値が範囲の外なら、近い方の端にする)
+  const endMonthKey = shiftMonthKey(currentMonthKey, params.years * 12);
+  const clampStop = (mk: string) => (mk < currentMonthKey ? currentMonthKey : mk > endMonthKey ? endMonthKey : mk);
+  const stopMonthKey = clampStop(params.stopMonthKey ?? currentMonthKey);
+  const stop = parseMonthKey(stopMonthKey);
+  const altLabel = stopInvesting ? '積立を続けた場合' : `${monthKeyToDisplayLabel(stopMonthKey)}でやめた場合`;
 
   // グラフは開始月(固定)から描く。開始月〜先月は実績、今月から先は予測
   const chartStart = CHART_START_MONTH_KEY < currentMonthKey ? CHART_START_MONTH_KEY : currentMonthKey;
@@ -148,6 +153,12 @@ export default function AssetSimulation({
   function setRate(pctValue: number) {
     setRateText(String(pctValue));
     setParams((p) => ({ ...p, annualRate: pctValue / 100 }));
+  }
+
+  function setStopMonth(year: number, month: number) {
+    const mk = clampStop(toMonthKey(year, month));
+    // 今月を選んだときは null にして、月が変わっても「今月」のままにする
+    setParams((p) => ({ ...p, stopMonthKey: mk === currentMonthKey ? null : mk }));
   }
 
   const curYear = parseMonthKey(currentMonthKey).year;
@@ -227,7 +238,7 @@ export default function AssetSimulation({
             <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
               {[
                 { stop: false, label: '続ける' },
-                { stop: true, label: '今月でやめる' },
+                { stop: true, label: '途中でやめる' },
               ].map((o) => (
                 <button
                   key={o.label}
@@ -241,6 +252,42 @@ export default function AssetSimulation({
                 </button>
               ))}
             </div>
+            {stopInvesting && (
+              <div className="mt-2">
+                <div className="flex items-center gap-1.5">
+                  <select
+                    aria-label="積立をやめる年"
+                    value={stop.year}
+                    onChange={(e) => setStopMonth(Number(e.target.value), stop.month)}
+                    className="border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white"
+                  >
+                    {Array.from({ length: params.years + 1 }, (_, i) => curYear + i).map((y) => (
+                      <option key={y} value={y}>
+                        {y}年
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="積立をやめる月"
+                    value={stop.month}
+                    onChange={(e) => setStopMonth(stop.year, Number(e.target.value))}
+                    className="border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white"
+                  >
+                    {Array.from({ length: 12 }, (_, i) => i + 1)
+                      .filter((m) => clampStop(toMonthKey(stop.year, m)) === toMonthKey(stop.year, m))
+                      .map((m) => (
+                        <option key={m} value={m}>
+                          {m}月
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  {stopMonthKey === currentMonthKey ? '今月' : monthKeyToDisplayLabel(stopMonthKey)}
+                  まで積み立て、翌月からは運用だけを続けます(貯金の積立は続けます)。
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -300,6 +347,20 @@ export default function AssetSimulation({
                   x={currentMonthKey}
                   stroke="#94a3b8"
                   label={{ value: '今月', position: 'top', fontSize: 10, fill: '#64748b' }}
+                />
+              )}
+              {stopInvesting && stopMonthKey > currentMonthKey && (
+                <ReferenceLine
+                  x={stopMonthKey}
+                  stroke="#e0554a"
+                  strokeDasharray="3 3"
+                  label={{
+                    value: '積立をやめる月',
+                    // 期間の後半では、右にはみ出さないように線の左側に出す
+                    position: stopMonthKey > shiftMonthKey(currentMonthKey, params.years * 6) ? 'insideTopRight' : 'insideTopLeft',
+                    fontSize: 10,
+                    fill: '#e0554a',
+                  }}
                 />
               )}
               {ASSET_TYPES.map((a) => (

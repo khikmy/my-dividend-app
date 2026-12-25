@@ -54,8 +54,10 @@ export interface SimParams {
   years: number;
   /** iDeCo の拠出を続ける最後の年(null なら期間の最後まで) */
   idecoEndYear: number | null;
-  /** true なら来月から投資の積立(投資信託・個別株・iDeCo)をやめ、今の資産の運用だけを続ける。貯金の積立は続ける */
+  /** true なら stopMonthKey の翌月から投資の積立(投資信託・個別株・iDeCo)をやめ、それまでの資産の運用だけを続ける。貯金の積立は続ける */
   stopInvesting?: boolean;
+  /** 投資の積立をする最後の月(null なら今月)。今月より前なら今月と同じ */
+  stopMonthKey?: string | null;
 }
 
 type PerAccount = Record<AssetAccount, number>;
@@ -209,7 +211,7 @@ export function buildAssetSimulation(
     const { year } = parseMonthKey(mk);
     // NISA の枠に入らない分も特定口座で同じものを積み立てるので、枠の上限は関係しない
     const nisaIn = nisa.futureAmount(mk);
-    const stop = params.stopInvesting === true;
+    const stop = params.stopInvesting === true && mk > (params.stopMonthKey ?? currentMonthKey);
     const add: PerType = {
       fund: stop ? 0 : nisaIn.tsumitate,
       stock: stop ? 0 : nisaIn.growth,
@@ -222,7 +224,7 @@ export function buildAssetSimulation(
     }
     const g = zero();
     for (const { key } of ASSET_TYPES) g[key] = value[key] - principal[key];
-    // 積立をやめる場合は入力値どおりではないので、入力値の月として扱わない
+    // 積立をやめた後の月は入力値どおりではないので、入力値の月として扱わない
     months.push(toSimMonth(mk, true, !stop && plannedMonths.has(mk), principal, g));
   }
 
