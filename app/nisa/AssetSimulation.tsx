@@ -28,7 +28,8 @@ import {
 } from '@/lib/assetSimulation';
 
 const PARAMS_STORAGE_KEY = 'assetSimulation.params';
-const RATE_PRESETS = [3, 4, 5, 6, 7];
+/** 想定年間利回りの選択肢(%) */
+const RATE_OPTIONS = [3, 4, 5, 6, 7, 8, 9, 10];
 const DEFAULT_PARAMS: SimParams = { annualRate: 0.05, years: 30, idecoEndYear: null, stopInvesting: false, stopMonthKey: null };
 
 /** 1,234万円 / 1.2億円 の形 */
@@ -61,8 +62,13 @@ function loadParams(): SimParams {
   if (typeof window === 'undefined') return DEFAULT_PARAMS;
   try {
     const raw = window.localStorage.getItem(PARAMS_STORAGE_KEY);
+    if (!raw) return DEFAULT_PARAMS;
     // iDeCo の拠出を続ける最後の年は画面から外したので、保存済みの値があっても期間の最後まで続ける
-    return raw ? { ...DEFAULT_PARAMS, ...JSON.parse(raw), idecoEndYear: null } : DEFAULT_PARAMS;
+    const p: SimParams = { ...DEFAULT_PARAMS, ...JSON.parse(raw), idecoEndYear: null };
+    // 以前は利回りを自由に入力できたので、選択肢にない値は一番近い選択肢にする
+    const pct = Math.round(p.annualRate * 100);
+    const nearest = Math.min(Math.max(pct, RATE_OPTIONS[0]), RATE_OPTIONS[RATE_OPTIONS.length - 1]);
+    return { ...p, annualRate: nearest / 100 };
   } catch {
     return DEFAULT_PARAMS;
   }
@@ -78,7 +84,6 @@ export default function AssetSimulation({
   currentMonthKey: string;
 }) {
   const [params, setParams] = useState<SimParams>(DEFAULT_PARAMS);
-  const [rateText, setRateText] = useState(String(DEFAULT_PARAMS.annualRate * 100));
   const [balances, setBalances] = useState<AssetBalanceRow[]>([]);
   const [balanceError, setBalanceError] = useState<string | null>(null);
   // 基準データ(評価額・残高)を読む前に計算すると、貯金がマイナスになる注意などが一瞬出るので、読み終わるまで結果を出さない
@@ -86,9 +91,7 @@ export default function AssetSimulation({
   const [paramsLoaded, setParamsLoaded] = useState(false);
 
   useEffect(() => {
-    const p = loadParams();
-    setParams(p);
-    setRateText(String(Math.round(p.annualRate * 1000) / 10));
+    setParams(loadParams());
     setParamsLoaded(true);
   }, []);
 
@@ -152,11 +155,6 @@ export default function AssetSimulation({
     [sim, simContinue, chartStart, currentMonthKey]
   );
 
-  function setRate(pctValue: number) {
-    setRateText(String(pctValue));
-    setParams((p) => ({ ...p, annualRate: pctValue / 100 }));
-  }
-
   function setStopMonth(year: number, month: number) {
     const mk = clampStop(toMonthKey(year, month));
     // 今月を選んだときは null にして、月が変わっても「今月」のままにする
@@ -167,7 +165,6 @@ export default function AssetSimulation({
   const currentLabel = monthKeyToDisplayLabel(currentMonthKey);
   const currentGain = sim.current.total - sim.current.principalTotal;
   const endGain = sim.end.total - sim.end.principalTotal;
-  const ratePct = Math.round(params.annualRate * 1000) / 10;
   const lastKey = chartData[chartData.length - 1]?.m;
   const hasActual = chartStart < currentMonthKey;
 
@@ -187,39 +184,18 @@ export default function AssetSimulation({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-500 mb-1">想定年間利回り</label>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                inputMode="decimal"
-                step={0.5}
-                min={-20}
-                max={30}
-                value={rateText}
-                onChange={(e) => {
-                  setRateText(e.target.value);
-                  const v = parseFloat(e.target.value);
-                  if (Number.isFinite(v)) setParams((p) => ({ ...p, annualRate: v / 100 }));
-                }}
-                className="w-24 border border-slate-300 rounded-lg px-3 py-2 text-sm text-right"
-              />
-              <span className="text-sm text-slate-600">%</span>
-            </div>
-            <div className="flex flex-wrap gap-1.5 mt-2">
-              {RATE_PRESETS.map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setRate(r)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
-                    ratePct === r
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                  }`}
-                >
+            <select
+              aria-label="想定年間利回り"
+              value={Math.round(params.annualRate * 100)}
+              onChange={(e) => setParams((p) => ({ ...p, annualRate: Number(e.target.value) / 100 }))}
+              className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+            >
+              {RATE_OPTIONS.map((r) => (
+                <option key={r} value={r}>
                   {r}%
-                </button>
+                </option>
               ))}
-            </div>
+            </select>
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-500 mb-1">予測する期間</label>
