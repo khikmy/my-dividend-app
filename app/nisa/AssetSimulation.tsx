@@ -16,7 +16,7 @@ import {
 } from 'recharts';
 import { supabase } from '@/lib/supabase';
 import { yen } from '@/components/StatCard';
-import { ExpenseRow, monthKeyToDisplayLabel, parseMonthKey } from '@/lib/budget';
+import { ExpenseRow, monthKeyToDisplayLabel, parseMonthKey, shiftMonthKey, toMonthKey } from '@/lib/budget';
 import { NisaSummary } from '@/lib/nisa';
 import {
   ASSET_TYPES,
@@ -28,8 +28,9 @@ import {
 } from '@/lib/assetSimulation';
 
 const PARAMS_STORAGE_KEY = 'assetSimulation.params';
-const RATE_PRESETS = [3, 4, 5, 6, 7];
-const DEFAULT_PARAMS: SimParams = { annualRate: 0.05, years: 30, idecoEndYear: null, stopInvesting: false };
+/** 想定年間利回りの選択肢(%) */
+const RATE_OPTIONS = [3, 4, 5, 6, 7, 8, 9, 10];
+const DEFAULT_PARAMS: SimParams = { annualRate: 0.05, years: 30, idecoEndYear: null, stopInvesting: false, stopMonthKey: null };
 
 /** 1,234万円 / 1.2億円 の形 */
 function man(n: number): string {
@@ -61,8 +62,13 @@ function loadParams(): SimParams {
   if (typeof window === 'undefined') return DEFAULT_PARAMS;
   try {
     const raw = window.localStorage.getItem(PARAMS_STORAGE_KEY);
+    if (!raw) return DEFAULT_PARAMS;
     // iDeCo の拠出を続ける最後の年は画面から外したので、保存済みの値があっても期間の最後まで続ける
-    return raw ? { ...DEFAULT_PARAMS, ...JSON.parse(raw), idecoEndYear: null } : DEFAULT_PARAMS;
+    const p: SimParams = { ...DEFAULT_PARAMS, ...JSON.parse(raw), idecoEndYear: null };
+    // 以前は利回りを自由に入力できたので、選択肢にない値は一番近い選択肢にする
+    const pct = Math.round(p.annualRate * 100);
+    const nearest = Math.min(Math.max(pct, RATE_OPTIONS[0]), RATE_OPTIONS[RATE_OPTIONS.length - 1]);
+    return { ...p, annualRate: nearest / 100 };
   } catch {
     return DEFAULT_PARAMS;
   }
@@ -78,7 +84,6 @@ export default function AssetSimulation({
   currentMonthKey: string;
 }) {
   const [params, setParams] = useState<SimParams>(DEFAULT_PARAMS);
-  const [rateText, setRateText] = useState(String(DEFAULT_PARAMS.annualRate * 100));
   const [balances, setBalances] = useState<AssetBalanceRow[]>([]);
   const [balanceError, setBalanceError] = useState<string | null>(null);
   // 基準データ(評価額・残高)を読む前に計算すると、貯金がマイナスになる注意などが一瞬出るので、読み終わるまで結果を出さない
@@ -86,9 +91,7 @@ export default function AssetSimulation({
   const [paramsLoaded, setParamsLoaded] = useState(false);
 
   useEffect(() => {
-    const p = loadParams();
-    setParams(p);
-    setRateText(String(Math.round(p.annualRate * 1000) / 10));
+    setParams(loadParams());
     setParamsLoaded(true);
   }, []);
 
@@ -118,13 +121,20 @@ export default function AssetSimulation({
     () => buildAssetSimulation(nisa, expenseRows, balances, currentMonthKey, params),
     [nisa, expenseRows, balances, currentMonthKey, params]
   );
-  // 比較用: 積立を続ける/やめるの反対側
+  // 比較用: 「途中でやめる」のときだけ、積立を続けた場合も計算して並べる
   const stopInvesting = params.stopInvesting === true;
-  const simAlt = useMemo(
-    () => buildAssetSimulation(nisa, expenseRows, balances, currentMonthKey, { ...params, stopInvesting: !stopInvesting }),
+  const simContinue = useMemo(
+    () =>
+      stopInvesting
+        ? buildAssetSimulation(nisa, expenseRows, balances, currentMonthKey, { ...params, stopInvesting: false })
+        : null,
     [nisa, expenseRows, balances, currentMonthKey, params, stopInvesting]
   );
-  const altLabel = stopInvesting ? '積立を続けた場合' : '積立をやめた場合';
+  // 積立をやめる月は、今月〜予測する期間の最後の月の中から選ぶ(保存した値が範囲の外なら、近い方の端にする)
+  const endMonthKey = shiftMonthKey(currentMonthKey, params.years * 12);
+  const clampStop = (mk: string) => (mk < currentMonthKey ? currentMonthKey : mk > endMonthKey ? endMonthKey : mk);
+  const stopMonthKey = clampStop(params.stopMonthKey ?? currentMonthKey);
+  const stop = parseMonthKey(stopMonthKey);
 
   // グラフは開始月(固定)から描く。開始月〜先月は実績、今月から先は予測
   const chartStart = CHART_START_MONTH_KEY < currentMonthKey ? CHART_START_MONTH_KEY : currentMonthKey;
@@ -139,22 +149,22 @@ export default function AssetSimulation({
           principalTotal: m.principalTotal,
           total: m.total,
           // 比較の線は予測部分だけ(今月から)
-          altTotal: m.monthKey >= currentMonthKey ? simAlt.months[i]?.total : undefined,
+          continueTotal: m.monthKey >= currentMonthKey ? simContinue?.months[i]?.total : undefined,
         }))
         .filter((d) => d.m >= chartStart),
-    [sim, simAlt, chartStart, currentMonthKey]
+    [sim, simContinue, chartStart, currentMonthKey]
   );
 
-  function setRate(pctValue: number) {
-    setRateText(String(pctValue));
-    setParams((p) => ({ ...p, annualRate: pctValue / 100 }));
+  function setStopMonth(year: number, month: number) {
+    const mk = clampStop(toMonthKey(year, month));
+    // 今月を選んだときは null にして、月が変わっても「今月」のままにする
+    setParams((p) => ({ ...p, stopMonthKey: mk === currentMonthKey ? null : mk }));
   }
 
   const curYear = parseMonthKey(currentMonthKey).year;
   const currentLabel = monthKeyToDisplayLabel(currentMonthKey);
   const currentGain = sim.current.total - sim.current.principalTotal;
   const endGain = sim.end.total - sim.end.principalTotal;
-  const ratePct = Math.round(params.annualRate * 1000) / 10;
   const lastKey = chartData[chartData.length - 1]?.m;
   const hasActual = chartStart < currentMonthKey;
 
@@ -174,39 +184,18 @@ export default function AssetSimulation({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-500 mb-1">想定年間利回り</label>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                inputMode="decimal"
-                step={0.5}
-                min={-20}
-                max={30}
-                value={rateText}
-                onChange={(e) => {
-                  setRateText(e.target.value);
-                  const v = parseFloat(e.target.value);
-                  if (Number.isFinite(v)) setParams((p) => ({ ...p, annualRate: v / 100 }));
-                }}
-                className="w-24 border border-slate-300 rounded-lg px-3 py-2 text-sm text-right"
-              />
-              <span className="text-sm text-slate-600">%</span>
-            </div>
-            <div className="flex flex-wrap gap-1.5 mt-2">
-              {RATE_PRESETS.map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setRate(r)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
-                    ratePct === r
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                  }`}
-                >
+            <select
+              aria-label="想定年間利回り"
+              value={Math.round(params.annualRate * 100)}
+              onChange={(e) => setParams((p) => ({ ...p, annualRate: Number(e.target.value) / 100 }))}
+              className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+            >
+              {RATE_OPTIONS.map((r) => (
+                <option key={r} value={r}>
                   {r}%
-                </button>
+                </option>
               ))}
-            </div>
+            </select>
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-500 mb-1">予測する期間</label>
@@ -227,7 +216,7 @@ export default function AssetSimulation({
             <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
               {[
                 { stop: false, label: '続ける' },
-                { stop: true, label: '今月でやめる' },
+                { stop: true, label: '途中でやめる' },
               ].map((o) => (
                 <button
                   key={o.label}
@@ -241,6 +230,42 @@ export default function AssetSimulation({
                 </button>
               ))}
             </div>
+            {stopInvesting && (
+              <div className="mt-2">
+                <div className="flex items-center gap-1.5">
+                  <select
+                    aria-label="積立をやめる年"
+                    value={stop.year}
+                    onChange={(e) => setStopMonth(Number(e.target.value), stop.month)}
+                    className="border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white"
+                  >
+                    {Array.from({ length: params.years + 1 }, (_, i) => curYear + i).map((y) => (
+                      <option key={y} value={y}>
+                        {y}年
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="積立をやめる月"
+                    value={stop.month}
+                    onChange={(e) => setStopMonth(stop.year, Number(e.target.value))}
+                    className="border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white"
+                  >
+                    {Array.from({ length: 12 }, (_, i) => i + 1)
+                      .filter((m) => clampStop(toMonthKey(stop.year, m)) === toMonthKey(stop.year, m))
+                      .map((m) => (
+                        <option key={m} value={m}>
+                          {m}月
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  {stopMonthKey === currentMonthKey ? '今月' : monthKeyToDisplayLabel(stopMonthKey)}
+                  まで積み立て、翌月からは運用だけを続けます(貯金の積立は続けます)。
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -263,7 +288,7 @@ export default function AssetSimulation({
         <BigStat
           label={`${params.years}年後の資産額`}
           value={man(sim.end.total)}
-          sub={`${altLabel} ${man(simAlt.end.total)}`}
+          sub={simContinue && `積立を続けた場合 ${man(simContinue.end.total)}`}
         />
         <BigStat label={`${params.years}年後の運用益`} value={man(endGain)} sub={`元本 ${man(sim.end.principalTotal)}`} />
       </div>
@@ -302,6 +327,20 @@ export default function AssetSimulation({
                   label={{ value: '今月', position: 'top', fontSize: 10, fill: '#64748b' }}
                 />
               )}
+              {stopInvesting && stopMonthKey > currentMonthKey && (
+                <ReferenceLine
+                  x={stopMonthKey}
+                  stroke="#e0554a"
+                  strokeDasharray="3 3"
+                  label={{
+                    value: '積立をやめる月',
+                    // 期間の後半では、右にはみ出さないように線の左側に出す
+                    position: stopMonthKey > shiftMonthKey(currentMonthKey, params.years * 6) ? 'insideTopRight' : 'insideTopLeft',
+                    fontSize: 10,
+                    fill: '#e0554a',
+                  }}
+                />
+              )}
               {ASSET_TYPES.map((a) => (
                 <Area
                   key={a.key}
@@ -323,16 +362,18 @@ export default function AssetSimulation({
                 strokeWidth={1.5}
                 dot={false}
               />
-              <Line
-                type="monotone"
-                dataKey="altTotal"
-                name={`${altLabel}(合計)`}
-                stroke="#e0554a"
-                strokeDasharray="2 3"
-                strokeWidth={1.5}
-                dot={false}
-                connectNulls={false}
-              />
+              {simContinue && (
+                <Line
+                  type="monotone"
+                  dataKey="continueTotal"
+                  name="積立を続けた場合(合計)"
+                  stroke="#e0554a"
+                  strokeDasharray="2 3"
+                  strokeWidth={1.5}
+                  dot={false}
+                  connectNulls={false}
+                />
+              )}
             </ComposedChart>
           </ResponsiveContainer>
         </div>
