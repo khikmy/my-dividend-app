@@ -384,16 +384,19 @@ export default function AssetSimulation({
                 strokeWidth={1.5}
                 dot={false}
               />
-              <Line
-                type="monotone"
-                dataKey="altTotal"
-                name={`${altLabel}(合計)`}
-                stroke="#e0554a"
-                strokeDasharray="2 3"
-                strokeWidth={1.5}
-                dot={false}
-                connectNulls={false}
-              />
+              {/* 比較の線は「途中でやめる」のときだけ(続けた場合を出す) */}
+              {stopInvesting && (
+                <Line
+                  type="monotone"
+                  dataKey="altTotal"
+                  name={`${altLabel}(合計)`}
+                  stroke="#e0554a"
+                  strokeDasharray="2 3"
+                  strokeWidth={1.5}
+                  dot={false}
+                  connectNulls={false}
+                />
+              )}
             </ComposedChart>
           </ResponsiveContainer>
         </div>
