@@ -118,10 +118,13 @@ export default function AssetSimulation({
     () => buildAssetSimulation(nisa, expenseRows, balances, currentMonthKey, params),
     [nisa, expenseRows, balances, currentMonthKey, params]
   );
-  // 比較用: 積立を続ける/やめるの反対側
+  // 比較用: 「途中でやめる」のときだけ、積立を続けた場合も計算して並べる
   const stopInvesting = params.stopInvesting === true;
-  const simAlt = useMemo(
-    () => buildAssetSimulation(nisa, expenseRows, balances, currentMonthKey, { ...params, stopInvesting: !stopInvesting }),
+  const simContinue = useMemo(
+    () =>
+      stopInvesting
+        ? buildAssetSimulation(nisa, expenseRows, balances, currentMonthKey, { ...params, stopInvesting: false })
+        : null,
     [nisa, expenseRows, balances, currentMonthKey, params, stopInvesting]
   );
   // 積立をやめる月は、今月〜予測する期間の最後の月の中から選ぶ(保存した値が範囲の外なら、近い方の端にする)
@@ -129,7 +132,6 @@ export default function AssetSimulation({
   const clampStop = (mk: string) => (mk < currentMonthKey ? currentMonthKey : mk > endMonthKey ? endMonthKey : mk);
   const stopMonthKey = clampStop(params.stopMonthKey ?? currentMonthKey);
   const stop = parseMonthKey(stopMonthKey);
-  const altLabel = stopInvesting ? '積立を続けた場合' : `${monthKeyToDisplayLabel(stopMonthKey)}でやめた場合`;
 
   // グラフは開始月(固定)から描く。開始月〜先月は実績、今月から先は予測
   const chartStart = CHART_START_MONTH_KEY < currentMonthKey ? CHART_START_MONTH_KEY : currentMonthKey;
@@ -144,10 +146,10 @@ export default function AssetSimulation({
           principalTotal: m.principalTotal,
           total: m.total,
           // 比較の線は予測部分だけ(今月から)
-          altTotal: m.monthKey >= currentMonthKey ? simAlt.months[i]?.total : undefined,
+          continueTotal: m.monthKey >= currentMonthKey ? simContinue?.months[i]?.total : undefined,
         }))
         .filter((d) => d.m >= chartStart),
-    [sim, simAlt, chartStart, currentMonthKey]
+    [sim, simContinue, chartStart, currentMonthKey]
   );
 
   function setRate(pctValue: number) {
@@ -310,7 +312,7 @@ export default function AssetSimulation({
         <BigStat
           label={`${params.years}年後の資産額`}
           value={man(sim.end.total)}
-          sub={`${altLabel} ${man(simAlt.end.total)}`}
+          sub={simContinue && `積立を続けた場合 ${man(simContinue.end.total)}`}
         />
         <BigStat label={`${params.years}年後の運用益`} value={man(endGain)} sub={`元本 ${man(sim.end.principalTotal)}`} />
       </div>
@@ -384,12 +386,11 @@ export default function AssetSimulation({
                 strokeWidth={1.5}
                 dot={false}
               />
-              {/* 比較の線は「途中でやめる」のときだけ(続けた場合を出す) */}
-              {stopInvesting && (
+              {simContinue && (
                 <Line
                   type="monotone"
-                  dataKey="altTotal"
-                  name={`${altLabel}(合計)`}
+                  dataKey="continueTotal"
+                  name="積立を続けた場合(合計)"
                   stroke="#e0554a"
                   strokeDasharray="2 3"
                   strokeWidth={1.5}
