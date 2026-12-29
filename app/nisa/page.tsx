@@ -32,7 +32,7 @@ import { IDECO_LABEL, SAVINGS_LABEL } from '@/lib/assetSimulation';
 import AssetSimulation from './AssetSimulation';
 
 const COLOR_TSUMITATE = '#2f9e6b';
-const COLOR_GROWTH = '#4a68c4';
+const COLOR_GROWTH = 'var(--chart-blue)';
 
 /** 1,234万円 の形(グラフ・補足用) */
 function man(n: number): string {
@@ -58,7 +58,7 @@ function UsageBar({
       {segments.map((s, i) => (
         <div
           key={i}
-          className="flex items-center justify-center overflow-hidden whitespace-nowrap text-[10px] font-bold text-white"
+          className="flex items-center justify-center overflow-hidden whitespace-nowrap text-[10px] font-bold text-white dark:text-slate-950"
           style={{ width: `${Math.min(100, (s.value / limit) * 100)}%`, backgroundColor: s.color }}
         >
           {s.label}
@@ -147,7 +147,7 @@ function LifetimeCard({
           {[
             { label: '成長', value: growthTotal, color: COLOR_GROWTH },
             { label: 'つみたて', value: tsumitateTotal, color: COLOR_TSUMITATE },
-            { label: '残り', value: Math.max(0, LIFETIME_LIMIT - total), color: '#e2e8f0' },
+            { label: '残り', value: Math.max(0, LIFETIME_LIMIT - total), color: 'var(--chart-grid)' },
           ].map((l) => (
             <span key={l.label} className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: l.color }} />
@@ -342,7 +342,7 @@ function NisaPlan({ s }: { s: NisaSummary }) {
         <div className="h-80 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={chartData} margin={{ top: 22, right: 16, bottom: 0, left: 8 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
               <XAxis
                 dataKey="m"
                 tick={{ fontSize: 10, fill: '#94a3b8' }}
@@ -363,11 +363,11 @@ function NisaPlan({ s }: { s: NisaSummary }) {
                   const p = chartData.find((d) => d.m === l);
                   return `${l.replace('-', '年')}月${p?.planned ? '(入力値)' : p?.projected ? '(予測)' : ''}`;
                 }}
-                contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: 12 }}
+                contentStyle={{ borderRadius: '12px', border: '1px solid var(--chart-grid)', fontSize: 12 }}
               />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               {s.projection.length > 0 && lastChartKey && (
-                <ReferenceArea x1={s.currentMonthKey} x2={lastChartKey} fill="#f1f5f9" fillOpacity={0.8} />
+                <ReferenceArea x1={s.currentMonthKey} x2={lastChartKey} fill="var(--chart-forecast)" fillOpacity={0.8} />
               )}
               <ReferenceLine
                 y={GROWTH_LIFETIME_LIMIT}
@@ -377,11 +377,11 @@ function NisaPlan({ s }: { s: NisaSummary }) {
               />
               <ReferenceLine
                 y={LIFETIME_LIMIT}
-                stroke="#0f172a"
+                stroke="var(--chart-ink)"
                 strokeDasharray="4 4"
-                label={{ value: '生涯 1,800万', position: 'insideBottomLeft', fontSize: 10, fill: '#0f172a' }}
+                label={{ value: '生涯 1,800万', position: 'insideBottomLeft', fontSize: 10, fill: 'var(--chart-ink)' }}
               />
-              <ReferenceLine x={s.currentMonthKey} stroke="#94a3b8" label={{ value: '今月', position: 'top', fontSize: 10, fill: '#64748b' }} />
+              <ReferenceLine x={s.currentMonthKey} stroke="#94a3b8" label={{ value: '今月', position: 'top', fontSize: 10, fill: 'var(--chart-label)' }} />
               <Area
                 type="monotone"
                 dataKey="growth"

@@ -28,9 +28,9 @@ import ForexModal from '@/components/ForexModal';
 import ConfirmModal from '@/components/ConfirmModal';
 
 const COLORS = [
-  '#4a68c4', '#e0654f', '#2f9e6b', '#c08f17', '#a3b3e6',
+  'var(--chart-blue)', '#e0654f', '#2f9e6b', '#c08f17', '#a3b3e6',
   '#9b7bd4', '#4f9aa0', '#a0693a', '#6b7f3a', '#d98a7a',
-  '#5b5f97', '#8d958f', '#2d6a6a', '#b0a15a'
+  'var(--chart-indigo)', '#8d958f', 'var(--chart-teal)', '#b0a15a'
 ];
 const PIE_TOP_N = 10;
 
@@ -101,7 +101,7 @@ function RateHistoryChart({ record }: { record: ForeignCurrencyRecord }) {
     <div className="h-48 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
           <XAxis
             dataKey="m"
             tick={{ fontSize: 10, fill: '#94a3b8' }}
@@ -117,9 +117,9 @@ function RateHistoryChart({ record }: { record: ForeignCurrencyRecord }) {
           <Tooltip
             formatter={(val: number) => [`${fmtRate(val)} JPY`, `1 ${record.currency}`]}
             labelFormatter={(l: string) => `${l.replace('-', '年')}月末`}
-            contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: 12 }}
+            contentStyle={{ borderRadius: '12px', border: '1px solid var(--chart-grid)', fontSize: 12 }}
           />
-          <Line type="monotone" dataKey="r" stroke="#4a68c4" strokeWidth={2} dot={false} />
+          <Line type="monotone" dataKey="r" stroke="var(--chart-blue)" strokeWidth={2} dot={false} />
         </LineChart>
       </ResponsiveContainer>
     </div>
@@ -396,7 +396,7 @@ export default function ForexPage() {
                         }}
                         contentStyle={{
                           borderRadius: '12px',
-                          border: '1px solid #e2e8f0',
+                          border: '1px solid var(--chart-grid)',
                         }}
                       />
                     </PieChart>

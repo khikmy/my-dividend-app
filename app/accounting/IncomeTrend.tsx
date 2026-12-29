@@ -11,8 +11,8 @@ const YEAR_STYLE = [
   { color: '#e0654f', tint: '#eebcad', dashed: '2 4' },
 ];
 const OVER = '#c03d33'; // 経費が売上高を超えた分(赤字)
-const INK = '#0f172a';
-const INK_2 = '#64748b';
+const INK = 'var(--chart-ink)';
+const INK_2 = 'var(--chart-label)';
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
@@ -193,15 +193,15 @@ export default function IncomeTrend({ rows, year }: { rows: JournalRow[]; year: 
         <div className="h-80">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} barGap={2}>
-              <CartesianGrid vertical={false} stroke="#e2e8f0" />
-              <XAxis dataKey="month" tick={{ fill: INK_2, fontSize: 12 }} tickLine={false} axisLine={{ stroke: '#cbd5e1' }} />
+              <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
+              <XAxis dataKey="month" tick={{ fill: INK_2, fontSize: 12 }} tickLine={false} axisLine={{ stroke: 'var(--chart-axis)' }} />
               <YAxis tick={{ fill: INK_2, fontSize: 12 }} tickLine={false} axisLine={false} tickFormatter={man} width={64} />
               <Tooltip content={<TrendTooltip years={years} />} cursor={{ fill: 'rgba(148,163,184,0.12)' }} />
               {/* 左から 前々年・前年・今年 の順に並べる */}
               {[2, 1, 0].flatMap((k) => [
-                <Bar key={K.inc(k)} dataKey={K.inc(k)} stackId={`s${k}`} fill={YEAR_STYLE[k].color} stroke="#fff" strokeWidth={1.5} barSize={10} isAnimationActive={false} />,
-                <Bar key={K.exp(k)} dataKey={K.exp(k)} stackId={`s${k}`} fill={YEAR_STYLE[k].tint} stroke="#fff" strokeWidth={1.5} radius={[3, 3, 0, 0]} isAnimationActive={false} />,
-                <Bar key={K.over(k)} dataKey={K.over(k)} stackId={`s${k}`} fill={OVER} stroke="#fff" strokeWidth={1.5} radius={[3, 3, 0, 0]} isAnimationActive={false} />,
+                <Bar key={K.inc(k)} dataKey={K.inc(k)} stackId={`s${k}`} fill={YEAR_STYLE[k].color} stroke="var(--chart-surface)" strokeWidth={1.5} barSize={10} isAnimationActive={false} />,
+                <Bar key={K.exp(k)} dataKey={K.exp(k)} stackId={`s${k}`} fill={YEAR_STYLE[k].tint} stroke="var(--chart-surface)" strokeWidth={1.5} radius={[3, 3, 0, 0]} isAnimationActive={false} />,
+                <Bar key={K.over(k)} dataKey={K.over(k)} stackId={`s${k}`} fill={OVER} stroke="var(--chart-surface)" strokeWidth={1.5} radius={[3, 3, 0, 0]} isAnimationActive={false} />,
               ])}
             </ComposedChart>
           </ResponsiveContainer>

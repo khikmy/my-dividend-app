@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { PieChart, Coins, Wallet, Calculator, Receipt, TrendingUp, Menu, X } from 'lucide-react';
+import ThemeToggle, { useTheme } from '@/components/ThemeToggle';
 
 const navItems = [
   { name: '資産管理', href: '/', icon: Wallet },
@@ -30,6 +31,7 @@ function Seal({ size = 'md' }: { size?: 'sm' | 'md' }) {
 export default function Navbar() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const { theme, select } = useTheme();
 
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
 
@@ -66,6 +68,10 @@ export default function Navbar() {
             })}
           </ul>
         </nav>
+
+        <div className="px-3 pb-5">
+          <ThemeToggle theme={theme} onSelect={select} />
+        </div>
       </aside>
 
       {/* ── モバイル/タブレット: 上部バー ── */}
@@ -105,6 +111,9 @@ export default function Navbar() {
                 </Link>
               );
             })}
+            <div className="mt-3">
+              <ThemeToggle theme={theme} onSelect={select} />
+            </div>
           </nav>
         )}
       </header>

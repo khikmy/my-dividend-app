@@ -299,7 +299,7 @@ export default function AssetSimulation({
         <div className="h-80 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={chartData} margin={{ top: 22, right: 16, bottom: 0, left: 8 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
               <XAxis
                 dataKey="m"
                 tick={{ fontSize: 10, fill: '#94a3b8' }}
@@ -314,17 +314,17 @@ export default function AssetSimulation({
                   const kind = p?.planned ? '(入力値)' : p?.projected ? '(予測)' : l === currentMonthKey ? '(今月)' : '(実績)';
                   return `${l.replace('-', '年')}月${kind} 合計 ${yen(Math.round(p?.total ?? 0))}`;
                 }}
-                contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: 12 }}
+                contentStyle={{ borderRadius: '12px', border: '1px solid var(--chart-grid)', fontSize: 12 }}
               />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               {hasActual && lastKey && (
-                <ReferenceArea x1={currentMonthKey} x2={lastKey} fill="#f1f5f9" fillOpacity={0.8} />
+                <ReferenceArea x1={currentMonthKey} x2={lastKey} fill="var(--chart-forecast)" fillOpacity={0.8} />
               )}
               {hasActual && (
                 <ReferenceLine
                   x={currentMonthKey}
                   stroke="#94a3b8"
-                  label={{ value: '今月', position: 'top', fontSize: 10, fill: '#64748b' }}
+                  label={{ value: '今月', position: 'top', fontSize: 10, fill: 'var(--chart-label)' }}
                 />
               )}
               {stopInvesting && stopMonthKey > currentMonthKey && (
@@ -357,7 +357,7 @@ export default function AssetSimulation({
                 type="monotone"
                 dataKey="principalTotal"
                 name="元本(合計)"
-                stroke="#0f172a"
+                stroke="var(--chart-ink)"
                 strokeDasharray="5 4"
                 strokeWidth={1.5}
                 dot={false}

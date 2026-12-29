@@ -23,7 +23,7 @@ const GROWTH_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const YEAR_OPTIONS = [5, 10, 15, 20, 25, 30];
 const DEFAULT_PARAMS: ForecastParams = { growth: 0.03, years: 10, afterTax: true };
 
-const JP_COLOR = '#4a68c4';
+const JP_COLOR = 'var(--chart-blue)';
 const US_COLOR = '#e0654f';
 
 /** 12.3万円 の形 */
@@ -213,7 +213,7 @@ export default function DividendForecast({ dividends }: { dividends: DividendRec
         <div className="h-80 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={forecast.years} margin={{ top: 22, right: 16, bottom: 0, left: 8 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
               <XAxis dataKey="year" tick={{ fontSize: 10, fill: '#94a3b8' }} minTickGap={12} />
               <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} width={48} tickFormatter={(v: number) => `${v / 10_000}万`} />
               <Tooltip
@@ -222,14 +222,14 @@ export default function DividendForecast({ dividends }: { dividends: DividendRec
                   const y = forecast.years.find((v) => v.year === year);
                   return y ? `${year}年(${kindOf(y)}) 合計 ${yen(Math.round(y.total))}` : `${year}年`;
                 }}
-                contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: 12 }}
+                contentStyle={{ borderRadius: '12px', border: '1px solid var(--chart-grid)', fontSize: 12 }}
               />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              <ReferenceArea x1={currentYear} x2={lastYear} fill="#f1f5f9" fillOpacity={0.8} />
+              <ReferenceArea x1={currentYear} x2={lastYear} fill="var(--chart-forecast)" fillOpacity={0.8} />
               <ReferenceLine
                 x={currentYear}
                 stroke="#94a3b8"
-                label={{ value: '今年', position: 'top', fontSize: 10, fill: '#64748b' }}
+                label={{ value: '今年', position: 'top', fontSize: 10, fill: 'var(--chart-label)' }}
               />
               <Area type="monotone" dataKey="jp" name="日本株" stackId="1" stroke={JP_COLOR} fill={JP_COLOR} fillOpacity={0.35} />
               <Area type="monotone" dataKey="us" name="米国株" stackId="1" stroke={US_COLOR} fill={US_COLOR} fillOpacity={0.35} />
