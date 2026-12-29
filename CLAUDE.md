@@ -17,7 +17,7 @@ Next.js 15 (App Router) + TypeScript + Tailwind CSS + Supabase。
 - テスト: `tests/`(`npm test`)。
 - `streamlit_backup/`: 旧 Streamlit 版。参照用で、変更しない。
 - `scripts/upsert-asset-balances.mjs`: 資産推移シミュレーションの基準データ(評価額など)を書き込む。毎月の定期タスクから使う。
-- `scripts/upsert-stock-holdings.mjs`: 配当推移の保有銘柄と1株配当を書き込む。同じ定期タスクから使う。
+- `scripts/upsert-stock-holdings.mjs`: 配当金推移の保有銘柄と1株配当を書き込む。同じ定期タスクから使う。
 - `.github/workflows/keep_alive.yml`: Supabase が休止しないように定期的にアクセスする。
 
 ## 個人データの扱い(公開リポジトリ)

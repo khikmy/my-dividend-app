@@ -1,4 +1,4 @@
-// 配当推移の「保有銘柄」(stock_holdings)に、Moneytree の保有明細を書き込む。
+// 配当金推移の「保有銘柄」(stock_holdings)に、Moneytree の保有明細を書き込む。
 // 直近1年分の1株配当と USD/JPY を Yahoo Finance から取得して一緒に保存する。
 //
 // 使い方(リポジトリのルートで):

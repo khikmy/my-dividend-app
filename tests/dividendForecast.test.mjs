@@ -24,7 +24,6 @@ test('12月まで記録があれば来年から予測し、2年目から増配�
   near(f.years[3].total, 5000);
   near(f.years[4].total, 5500);
   near(f.years[5].total, 6050);
-  near(f.years[5].flat, 5000);
   near(f.cumulative, 16550);
 });
 

@@ -45,8 +45,6 @@ export interface ForecastYear {
   actual: number;
   forecast: number;
   total: number;
-  /** 増配なしの場合の合計(予測の年だけ) */
-  flat?: number;
 }
 
 export interface DividendForecast {
@@ -134,7 +132,6 @@ export function buildDividendForecast(
       actual,
       forecast,
       total: actual + forecast,
-      flat: isForecast ? actual + base.JPY + base.USD : undefined,
     });
   }
 

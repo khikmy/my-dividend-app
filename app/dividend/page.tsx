@@ -33,7 +33,7 @@ const COLORS = [
 ];
 
 export default function DashboardPage() {
-  const [activeTab, setActiveTab] = useState<'dividend' | 'forecast' | 'stocks' | 'import'>('dividend');
+  const [activeTab, setActiveTab] = useState<'dividend' | 'stocks' | 'forecast' | 'import'>('dividend');
 
   // Data states
   const [dividends, setDividends] = useState<DividendRecord[]>([]);
@@ -46,7 +46,7 @@ export default function DashboardPage() {
   const [selectedStock, setSelectedStock] = useState<string>('すべて');
 
   // Load all data
-  // 配当タブ・配当推移タブが表示されるたびに再取得する(銘柄タブでの変更を反映するため)
+  // 配当タブ・配当金推移タブが表示されるたびに再取得する(銘柄タブでの変更を反映するため)
   useEffect(() => {
     if (activeTab !== 'dividend' && activeTab !== 'forecast') return;
     async function fetchData() {
@@ -310,16 +310,6 @@ export default function DashboardPage() {
           <span>配当金ダッシュボード</span>
         </button>
         <button
-          onClick={() => setActiveTab('forecast')}
-          className={`px-3 sm:px-5 py-3 text-sm font-semibold border-b-2 transition flex-shrink-0 flex items-center gap-2 ${
-            activeTab === 'forecast'
-              ? 'border-blue-600 text-blue-600'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <span>配当推移</span>
-        </button>
-        <button
           onClick={() => setActiveTab('stocks')}
           className={`px-3 sm:px-5 py-3 text-sm font-semibold border-b-2 transition flex-shrink-0 flex items-center gap-2 ${
             activeTab === 'stocks'
@@ -328,6 +318,16 @@ export default function DashboardPage() {
           }`}
         >
           <span>保有銘柄一覧</span>
+        </button>
+        <button
+          onClick={() => setActiveTab('forecast')}
+          className={`px-3 sm:px-5 py-3 text-sm font-semibold border-b-2 transition flex-shrink-0 flex items-center gap-2 ${
+            activeTab === 'forecast'
+              ? 'border-blue-600 text-blue-600'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <span>配当金推移</span>
         </button>
         <button
           onClick={() => setActiveTab('import')}

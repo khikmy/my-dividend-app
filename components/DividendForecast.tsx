@@ -5,7 +5,6 @@ import {
   ResponsiveContainer,
   ComposedChart,
   Area,
-  Line,
   XAxis,
   YAxis,
   Tooltip,
@@ -234,17 +233,6 @@ export default function DividendForecast({ dividends }: { dividends: DividendRec
               />
               <Area type="monotone" dataKey="jp" name="日本株" stackId="1" stroke={JP_COLOR} fill={JP_COLOR} fillOpacity={0.35} />
               <Area type="monotone" dataKey="us" name="米国株" stackId="1" stroke={US_COLOR} fill={US_COLOR} fillOpacity={0.35} />
-              {params.growth > 0 && (
-                <Line
-                  type="monotone"
-                  dataKey="flat"
-                  name="増配なしの場合(合計)"
-                  stroke="#0f172a"
-                  strokeDasharray="5 4"
-                  strokeWidth={1.5}
-                  dot={false}
-                />
-              )}
             </ComposedChart>
           </ResponsiveContainer>
         </div>

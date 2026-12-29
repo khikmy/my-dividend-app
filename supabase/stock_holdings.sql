@@ -1,4 +1,4 @@
--- 配当推移(配当金管理のタブ)用の「保有銘柄」。Supabase の SQL Editor で実行してください。
+-- 配当金推移(配当金管理のタブ)用の「保有銘柄」。Supabase の SQL Editor で実行してください。
 -- Moneytree の保有明細を、保存した日ごとに 銘柄 × 口座 で入れる。アプリは最新の as_of の行だけを使う。
 -- 書き込みは scripts/upsert-stock-holdings.mjs(毎月の定期タスク)が行う。
 create table if not exists stock_holdings (
