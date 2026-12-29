@@ -1,13 +1,10 @@
-import colors from 'tailwindcss/colors';
-
 /**
- * 画面の配色。
- * ライトの色は Tailwind 標準 + brandColors。ダークの色は darkColors に、
- * 使い道(背景・文字・線)ごとに書く。同じ slate-900 でも、背景なら「濃いボタン」、
- * 文字なら「一番目立つ文字」で、ダークでの向きが逆になるため分けている。
- *
- * 画面側は bg-white や text-slate-500 をそのまま書けば、両方のテーマに対応する。
- * ここに無い色は、ダークでもライトと同じ色になる。
+ * 画面の配色(ダーク)。
+ * 画面側は bg-white(カード)や text-slate-500 のように、明るい画面と同じ書き方をする。
+ * それを usageColors で、使い道(背景・文字・線)ごとにダークの色へ置き換えている。
+ * 同じ slate-900 でも、背景なら「濃いボタン」、文字なら「一番目立つ文字」で、
+ * 置き換える向きが逆になるため分けている。
+ * ここに無い色は、brandColors か Tailwind 標準の色のまま使われる。
  */
 
 type Shades = Record<string, string>;
@@ -66,7 +63,7 @@ export const brandColors: Record<string, Shades> = {
 
 type Usage = 'bg' | 'text' | 'border';
 
-const darkColors: Record<Usage, Record<string, string>> = {
+const usageColors: Record<Usage, Record<string, string>> = {
   bg: {
     white: '#1e293b', // カード・メニュー
     'slate-50': '#0f172a', // 画面の背景・カードの中の枠
@@ -126,33 +123,13 @@ const darkColors: Record<Usage, Record<string, string>> = {
   },
 };
 
-const lightHex = (key: string): string => {
-  if (key === 'white') return '#ffffff';
-  const [name, shade] = key.split('-');
-  return brandColors[name]?.[shade] ?? (colors as unknown as Record<string, Shades>)[name][shade];
-};
-
-/** '#1e293b' → '30 41 59'(bg-white/95 のような透明度つきの指定に使える形) */
-const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(' ');
-
-const cssVariables = (pick: (key: string, dark: string) => string) =>
-  Object.fromEntries(
-    Object.entries(darkColors).flatMap(([usage, table]) =>
-      Object.entries(table).map(([key, dark]) => [`--${usage}-${key}`, channels(pick(key, dark))])
-    )
-  );
-
-export const lightVariables = cssVariables((key) => lightHex(key));
-export const darkVariables = cssVariables((_, dark) => dark);
-
-/** Tailwind の backgroundColor / textColor / borderColor に渡す、CSS 変数を見る色 */
-export const themedColors = (usage: Usage) => {
+/** Tailwind の backgroundColor / textColor / borderColor に渡す形({ slate: { 50: … } })にする */
+export const colorsFor = (usage: Usage) => {
   const out: Record<string, string | Shades> = {};
-  for (const key of Object.keys(darkColors[usage])) {
-    const value = `rgb(var(--${usage}-${key}) / <alpha-value>)`;
+  for (const [key, hex] of Object.entries(usageColors[usage])) {
     const [name, shade] = key.split('-');
-    if (shade) out[name] = { ...(out[name] as Shades | undefined), [shade]: value };
-    else out[name] = value;
+    if (shade) out[name] = { ...(out[name] as Shades | undefined), [shade]: hex };
+    else out[name] = hex;
   }
   return out;
 };

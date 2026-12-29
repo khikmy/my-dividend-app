@@ -13,7 +13,7 @@ Next.js 15 (App Router) + TypeScript + Tailwind CSS + Supabase。
 - 計算・CSV取込のロジック: `lib/`(会計 `accounting.ts`、税金 `tax.ts`、新NISA `nisa.ts`、資産推移シミュレーション `assetSimulation.ts`、為替 `forex.ts`、配当の予測 `dividendForecast.ts` など)。
 - 株価・為替の更新: `app/api/*/refresh/route.ts`(`lib/yahooFinance.ts` を使う)。
 - テーブル定義・変更の SQL: `supabase/*.sql`。テーブルを変えるときは、ここに SQL を追加する。型は `types/database.ts`。
-- 配色(ライト・ダーク): `theme/colors.ts`。画面は Tailwind のクラスで書けば両方に対応する。グラフの線・背景など SVG に直接渡す色は、`app/globals.css` の `--chart-*` を使う。
+- 配色(ダークのみ): `theme/colors.ts`。画面は `bg-white`(カード)や `text-slate-500` のように書けば、ダークの色に置き換わる。グラフの線・背景など SVG に直接渡す色は、`app/globals.css` の `--chart-*` を使う。
 - 設計メモ: `docs/superpowers/specs/`。
 - テスト: `tests/`(`npm test`)。
 - `streamlit_backup/`: 旧 Streamlit 版。参照用で、変更しない。

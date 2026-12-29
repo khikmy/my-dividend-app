@@ -58,7 +58,7 @@ function UsageBar({
       {segments.map((s, i) => (
         <div
           key={i}
-          className="flex items-center justify-center overflow-hidden whitespace-nowrap text-[10px] font-bold text-white dark:text-slate-950"
+          className="flex items-center justify-center overflow-hidden whitespace-nowrap text-[10px] font-bold text-slate-950"
           style={{ width: `${Math.min(100, (s.value / limit) * 100)}%`, backgroundColor: s.color }}
         >
           {s.label}

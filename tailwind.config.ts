@@ -1,14 +1,11 @@
 import type { Config } from "tailwindcss";
-import plugin from "tailwindcss/plugin";
-import { brandColors, darkVariables, lightVariables, themedColors } from "./theme/colors";
+import { brandColors, colorsFor } from "./theme/colors";
 
 /**
- * やわらかい配色テーマ。色の定義は theme/colors.ts(ライト・ダークとも)。
+ * ダークの配色テーマ。色の定義は theme/colors.ts。
  * 角丸・影は Tailwind 標準のまま。
- * ダークは <html class="dark"> で切り替える(components/ThemeToggle.tsx)。
  */
 const config: Config = {
-  darkMode: "class",
   content: [
     "./pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -17,15 +14,11 @@ const config: Config = {
   theme: {
     extend: {
       colors: brandColors,
-      backgroundColor: themedColors("bg"),
-      textColor: themedColors("text"),
-      borderColor: themedColors("border"),
+      backgroundColor: colorsFor("bg"),
+      textColor: colorsFor("text"),
+      borderColor: colorsFor("border"),
     },
   },
-  plugins: [
-    plugin(({ addBase }) => {
-      addBase({ ":root": lightVariables, ".dark": darkVariables });
-    }),
-  ],
+  plugins: [],
 };
 export default config;
