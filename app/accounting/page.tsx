@@ -23,7 +23,7 @@ import {
 import AccountMaster, { SubAccount } from './AccountMaster';
 import SplitPanel from './SplitPanel';
 import StatementsView from './Statements';
-import { ImportPreview, STATEMENT_LABELS, StatementKind, buildImport, buildStatementImport, decodeCsvFile, parseCsv, statementNote } from '@/lib/accountingImport';
+import { ImportPreview, STATEMENT_LABELS, StatementKind, buildStatementImport, decodeCsvFile, parseCsv, statementNote } from '@/lib/accountingImport';
 
 type Tab = 'import' | 'list' | 'split' | 'statements' | 'carry' | 'master';
 const TABS: { key: Tab; label: string }[] = [
@@ -192,8 +192,8 @@ export default function AccountingPage() {
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [importing, setImporting] = useState(false);
-  // 取込対象: 'journal'=仕訳帳CSV、それ以外=カード明細CSV
-  const [importKind, setImportKind] = useState<'journal' | StatementKind>('journal');
+  // 取込対象の明細CSV(カード・銀行)
+  const [importKind, setImportKind] = useState<StatementKind>('NL');
 
   const [carryMsg, setCarryMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -369,11 +369,11 @@ export default function AccountingPage() {
     setPreview(null);
     if (!file) return;
     const csv = parseCsv(await decodeCsvFile(file));
-    const p = importKind === 'journal' ? buildImport(csv) : buildStatementImport(csv, importKind);
+    const p = buildStatementImport(csv, importKind);
     if (p.rows.length === 0)
       return setImportMsg({
         ok: false,
-        text: `取り込める仕訳が見つかりませんでした。${importKind === 'journal' ? '仕訳帳CSV' : STATEMENT_LABELS[importKind] + 'の明細CSV'}か確認してください。`,
+        text: `取り込める仕訳が見つかりませんでした。${STATEMENT_LABELS[importKind]}の明細CSVか確認してください。`,
       });
     setPreview(p);
   };
@@ -381,7 +381,7 @@ export default function AccountingPage() {
   // 明細CSV(カード・銀行)の重複判定。日付・金額・口座側の科目(補助科目)が同じ仕訳がすでにあれば重複とみなす。
   // 同じ明細がN件あり既存がK件なら、先頭のK件だけを重複とする(同日同額の別の明細は取り込める)
   const duplicateFlags = useMemo(() => {
-    if (!preview || importKind === 'journal') return null;
+    if (!preview) return [];
     const key = (date: string, side: 'D' | 'C', acc: string | null, sub: string | null | undefined, amount: number) =>
       `${date}|${side}|${acc}|${sub ?? ''}|${amount}`;
     const counts = new Map<string, number>();
@@ -401,18 +401,14 @@ export default function AccountingPage() {
       }
       return false;
     });
-  }, [preview, importKind, rows]);
-  const duplicateCount = duplicateFlags ? duplicateFlags.filter(Boolean).length : 0;
+  }, [preview, rows]);
+  const duplicateCount = duplicateFlags.filter(Boolean).length;
 
   const runImport = async () => {
     if (!preview) return;
     setImporting(true);
-    // 仕訳帳CSVは取込済みの取引No(group_id)、明細CSVは既存の仕訳と重複するものをスキップする
-    const existing = new Set(rows.map((r) => r.group_id));
-    const isDup = (r: JournalRow, i: number) => (duplicateFlags ? duplicateFlags[i] : existing.has(r.group_id));
-    // mate_id は画面表示用の項目で、DBには列がないため除外する
-    const fresh = preview.rows.filter((r, i) => !isDup(r, i)).map(({ mate_id, id, ...r }) => r);
-    const skipped = duplicateFlags ? duplicateCount : new Set(preview.rows.filter((r, i) => isDup(r, i)).map((r) => r.group_id)).size;
+    // 既存の仕訳と重複するものはスキップする。mate_id は画面表示用の項目で、DBには列がないため除外する
+    const fresh = preview.rows.filter((_, i) => !duplicateFlags[i]).map(({ mate_id, id, ...r }) => r);
     for (let i = 0; i < fresh.length; i += 500) {
       const { error } = await supabase.from('journal_entries').insert(fresh.slice(i, i + 500));
       if (error) {
@@ -421,7 +417,7 @@ export default function AccountingPage() {
       }
     }
     setImporting(false);
-    setImportMsg({ ok: true, text: `${fresh.length} 行を取り込みました${skipped ? `（重複する ${skipped} 件はスキップ）` : ''}` });
+    setImportMsg({ ok: true, text: `${fresh.length} 行を取り込みました${duplicateCount ? `（重複する ${duplicateCount} 件はスキップ）` : ''}` });
     setPreview(null);
     if (fresh.length) setYear(Number(fresh[0].entry_date.slice(0, 4)));
     load();
@@ -560,21 +556,18 @@ export default function AccountingPage() {
                 className={input}
                 value={importKind}
                 onChange={(e) => {
-                  setImportKind(e.target.value as 'journal' | StatementKind);
+                  setImportKind(e.target.value as StatementKind);
                   setPreview(null);
                   setImportMsg(null);
                 }}
               >
-                <option value="journal">仕訳帳CSV（マネーフォワードなど）</option>
                 {(Object.keys(STATEMENT_LABELS) as StatementKind[]).map((k) => (
                   <option key={k} value={k}>{STATEMENT_LABELS[k]}の明細CSV</option>
                 ))}
               </select>
             </div>
             <p className="text-sm text-slate-600">
-              {importKind === 'journal'
-                ? 'マネーフォワードなどの仕訳帳CSV（Shift_JIS / UTF-8）を取り込みます。取引Noと取引年が同じ仕訳は取込済みとしてスキップするため、同じファイルを再度取り込んでも重複しません。'
-                : statementNote(importKind)}
+              {statementNote(importKind)}
             </p>
             <label className={`${input} inline-flex items-center gap-2 cursor-pointer hover:bg-slate-100`}>
               <Upload className="w-4 h-4" />CSVファイルを選択
@@ -584,25 +577,12 @@ export default function AccountingPage() {
               <div className="space-y-3">
                 <div className="text-sm rounded-lg bg-slate-50 border border-slate-200 p-3 space-y-1">
                   <p>{preview.groupCount} 仕訳 / {preview.rows.length} 行（{preview.years.join('・')}年）</p>
-                  {duplicateFlags && (
-                    <p className={duplicateCount > 0 ? 'text-amber-700' : ''}>
-                      {duplicateCount > 0
-                        ? `既存の仕訳と重複する ${duplicateCount} 件は取り込みません（取込は ${preview.rows.length - duplicateCount} 件）`
-                        : '既存の仕訳との重複はありません'}
-                    </p>
-                  )}
-                  {importKind !== 'journal' && (
-                    <p>借方合計 {yen(preview.rows.reduce((t, r) => t + r.debit_amount, 0))} / 貸方合計 {yen(preview.rows.reduce((t, r) => t + r.credit_amount, 0))}</p>
-                  )}
-                  {preview.blankAccountRows > 0 && (
-                    <p className="text-amber-700">科目が空欄で金額のある {preview.blankAccountRows} 行を「元入金」として取り込みます。</p>
-                  )}
-                  {preview.unknownAccounts.length > 0 && (
-                    <p className="text-amber-700">未登録の科目は費用として扱います: {preview.unknownAccounts.join('、')}</p>
-                  )}
-                  {preview.unbalancedGroups.length > 0 && (
-                    <p className="text-red-700">貸借が一致しない取引No: {preview.unbalancedGroups.join('、')}</p>
-                  )}
+                  <p className={duplicateCount > 0 ? 'text-amber-700' : ''}>
+                    {duplicateCount > 0
+                      ? `既存の仕訳と重複する ${duplicateCount} 件は取り込みません（取込は ${preview.rows.length - duplicateCount} 件）`
+                      : '既存の仕訳との重複はありません'}
+                  </p>
+                  <p>借方合計 {yen(preview.rows.reduce((t, r) => t + r.debit_amount, 0))} / 貸方合計 {yen(preview.rows.reduce((t, r) => t + r.credit_amount, 0))}</p>
                 </div>
                 <div className="overflow-x-auto max-h-[60vh] overflow-y-auto border border-slate-200 rounded-lg">
                   <table className="w-full text-sm min-w-[600px]">
@@ -618,11 +598,11 @@ export default function AccountingPage() {
                     </thead>
                     <tbody>
                       {preview.rows.slice(0, 100).map((r, i) => (
-                        <tr key={i} className={duplicateFlags?.[i] ? 'opacity-40' : ''}>
+                        <tr key={i} className={duplicateFlags[i] ? 'opacity-40' : ''}>
                           <td className={td}>{r.entry_date.replace(/-/g, '/')}</td>
                           <td className={td}>
                             {r.description}
-                            {duplicateFlags?.[i] && <span className="ml-1.5 text-xs px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">重複</span>}
+                            {duplicateFlags[i] && <span className="ml-1.5 text-xs px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">重複</span>}
                           </td>
                           <td className={td}>{r.needs_review && !r.debit_account ? '未設定' : accLabel(r.debit_account, r.debit_sub)}</td>
                           <td className={td}>{r.needs_review && !r.credit_account ? '未設定' : accLabel(r.credit_account, r.credit_sub)}</td>
@@ -636,7 +616,7 @@ export default function AccountingPage() {
                 {preview.rows.length > 100 && <p className="text-xs text-slate-500">先頭100行を表示しています</p>}
                 <button
                   onClick={runImport}
-                  disabled={importing || preview.unbalancedGroups.length > 0 || (!!duplicateFlags && duplicateCount === preview.rows.length)}
+                  disabled={importing || duplicateCount === preview.rows.length}
                   className="rounded-lg bg-slate-900 text-white text-sm px-4 py-2 hover:opacity-85 disabled:opacity-50"
                 >
                   {importing ? '取込中...' : '取り込む'}
