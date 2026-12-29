@@ -42,29 +42,11 @@ export interface ForecastYear {
   year: number;
   jp: number;
   us: number;
-  jpActual: number;
-  usActual: number;
-  jpForecast: number;
-  usForecast: number;
   actual: number;
   forecast: number;
   total: number;
   /** 増配なしの場合の合計(予測の年だけ) */
   flat?: number;
-}
-
-export interface ForecastStock {
-  ticker_code: string;
-  ticker_name: string;
-  currency: 'JPY' | 'USD';
-  shares: number;
-  /** 1株あたりの年間配当(銘柄の通貨、税引き前) */
-  dividendPerShare: number;
-  /** 年間配当(円) */
-  annual: number;
-  /** 取得額(円) */
-  acquisition: number;
-  yieldOnCost: number | null;
 }
 
 export interface DividendForecast {
@@ -74,10 +56,8 @@ export interface DividendForecast {
   firstYearTotal: number;
   lastYearTotal: number;
   cumulative: number;
+  /** 今の保有での1年分の配当 ÷ 取得額 */
   yieldOnCost: number | null;
-  /** 1年分の配当のうち、特定口座の米国株から引かれる米国の税金(円) */
-  foreignTax: number;
-  stocks: ForecastStock[];
 }
 
 // 国内の源泉税(所得税15.315% + 住民税5%)を引いた後と、米国の源泉税(10%)を引いた後の割合
@@ -121,13 +101,9 @@ export function buildDividendForecast(
 
   const annual = { JPY: 0, USD: 0 };
   const remaining = { JPY: 0, USD: 0 };
-  let foreignTax = 0;
   for (const h of holdings) {
     const unit = unitOf(h);
     annual[h.currency] += perShareOf(h) * unit;
-    if (h.currency === 'USD' && h.account === 'tokutei') {
-      foreignTax += perShareOf(h) * h.shares * (h.usd_jpy ?? 0) * (1 - US_NET);
-    }
     for (const d of h.dividends) {
       const month = paymentMonth(d.date, h.currency);
       if (month <= lastActualMonth) continue;
@@ -155,10 +131,6 @@ export function buildDividendForecast(
       year,
       jp: jpActual + jpForecast,
       us: usActual + usForecast,
-      jpActual,
-      usActual,
-      jpForecast,
-      usForecast,
       actual,
       forecast,
       total: actual + forecast,
@@ -166,27 +138,12 @@ export function buildDividendForecast(
     });
   }
 
-  const byTicker = new Map<string, StockHolding[]>();
-  for (const h of holdings) byTicker.set(h.ticker_code, [...(byTicker.get(h.ticker_code) ?? []), h]);
-  const stocks = Array.from(byTicker.values(), (list): ForecastStock => {
-    const [h] = list;
-    const total = list.reduce((acc, x) => acc + perShareOf(x) * unitOf(x), 0);
-    // 米国株は配当も取得額も同じレートで円にするので、利回りに為替は影響しない
-    const acquisition = list.reduce((acc, x) => acc + x.acquisition_value * (x.currency === 'USD' ? x.usd_jpy ?? 0 : 1), 0);
-    return {
-      ticker_code: h.ticker_code,
-      ticker_name: h.ticker_name,
-      currency: h.currency,
-      shares: list.reduce((acc, x) => acc + x.shares, 0),
-      dividendPerShare: perShareOf(h),
-      annual: total,
-      acquisition,
-      yieldOnCost: acquisition > 0 ? total / acquisition : null,
-    };
-  }).sort((a, b) => b.annual - a.annual);
-
   const firstYearTotal = annual.JPY + annual.USD;
-  const acquisitionTotal = stocks.reduce((acc, s) => acc + s.acquisition, 0);
+  // 米国株は配当も取得額も同じレートで円にする
+  const acquisitionTotal = holdings.reduce(
+    (acc, h) => acc + h.acquisition_value * (h.currency === 'USD' ? h.usd_jpy ?? 0 : 1),
+    0
+  );
   const forecastRows = rows.filter((r) => r.year >= firstForecastYear);
   return {
     years: rows,
@@ -195,7 +152,5 @@ export function buildDividendForecast(
     lastYearTotal: rows[rows.length - 1].total,
     cumulative: forecastRows.reduce((acc, r) => acc + r.total, 0),
     yieldOnCost: acquisitionTotal > 0 ? firstYearTotal / acquisitionTotal : null,
-    foreignTax,
-    stocks,
   };
 }

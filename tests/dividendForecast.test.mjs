@@ -36,11 +36,6 @@ test('手取り率: 日本/米国 × 特定/NISA', () => {
   near(run(us({ account: 'nisa' })), 3000 * 0.9);
 });
 
-test('控除対象になりうる米国の税金は特定口座の米国株だけ', () => {
-  const f = buildDividendForecast([jp(), us(), us({ account: 'nisa' })], [rec()], 2026, net);
-  near(f.foreignTax, 300);
-});
-
 test('年の途中は実績と残りの月の見込みを足す', () => {
   // 3月落ち→6月入金は受取済み、9月落ち→12月入金が残り
   const f = buildDividendForecast([jp()], [rec({ month: 6, amount_tokutei: 1500 })], 2026, net);
@@ -67,17 +62,12 @@ test('税引き前の実績は、保存値がなければ手取り率から逆�
   near(f.years.find((v) => v.year === 2026).jp, 1000 + 100 + 500);
 });
 
-test('銘柄別: 口座をまとめ、取得額利回りはドルどうしで計算する', () => {
+test('取得額利回りは口座をまとめ、米国株の取得額も同じレートで円にする', () => {
   const f = buildDividendForecast([us(), us({ account: 'nisa', shares: 30, acquisition_value: 700 })], [rec()], 2026, gross);
-  assert.equal(f.stocks.length, 1);
-  assert.equal(f.stocks[0].shares, 40);
-  near(f.stocks[0].dividendPerShare, 2);
-  near(f.stocks[0].annual, 12000);
-  near(f.stocks[0].yieldOnCost, 80 / 1200);
+  near(f.yieldOnCost, 80 / 1200);
 });
 
 test('取得額が0なら利回りは出さない', () => {
   const f = buildDividendForecast([jp({ acquisition_value: 0 })], [rec()], 2026, gross);
-  assert.equal(f.stocks[0].yieldOnCost, null);
   assert.equal(f.yieldOnCost, null);
 });

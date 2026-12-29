@@ -1,7 +1,19 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
+import {
+  ResponsiveContainer,
+  ComposedChart,
+  Area,
+  Line,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+  ReferenceLine,
+  ReferenceArea,
+  Legend,
+} from 'recharts';
 import { supabase } from '@/lib/supabase';
 import { yen } from '@/components/StatCard';
 import { DividendRecord } from '@/types/database';
@@ -14,7 +26,6 @@ const DEFAULT_PARAMS: ForecastParams = { growth: 0.03, years: 10, afterTax: true
 
 const JP_COLOR = '#4a68c4';
 const US_COLOR = '#e0654f';
-const FORECAST_OPACITY = 0.45;
 
 /** 12.3万円 の形 */
 function man(n: number): string {
@@ -48,20 +59,10 @@ function BigStat({ label, value, sub }: { label: string; value: string; sub?: st
   );
 }
 
-function LegendItem({ color, opacity, label }: { color: string; opacity?: number; label: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className="w-3 h-3 rounded-sm" style={{ background: color, opacity }} />
-      {label}
-    </span>
-  );
-}
-
 export default function DividendForecast({ dividends }: { dividends: DividendRecord[] }) {
   const [params, setParams] = useState<ForecastParams>(DEFAULT_PARAMS);
   const [paramsLoaded, setParamsLoaded] = useState(false);
   const [holdings, setHoldings] = useState<StockHolding[]>([]);
-  const [asOf, setAsOf] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -91,7 +92,6 @@ export default function DividendForecast({ dividends }: { dividends: DividendRec
         .eq('as_of', date);
       if (rowsError) setError(rowsError.message);
       else {
-        setAsOf(date);
         setHoldings(
           (data ?? []).map((h) => ({
             ...h,
@@ -106,21 +106,16 @@ export default function DividendForecast({ dividends }: { dividends: DividendRec
     loadHoldings();
   }, []);
 
-  // 銘柄名は、アプリに登録済みの銘柄ならそちらに合わせる(Moneytree の名前は省略形のため)
-  const namedHoldings = useMemo(() => {
-    const names = new Map(dividends.map((d) => [d.ticker_code, d.ticker_name]));
-    return holdings.map((h) => ({ ...h, ticker_name: names.get(h.ticker_code) || h.ticker_name }));
-  }, [holdings, dividends]);
-
+  const currentYear = new Date().getFullYear();
   const forecast = useMemo(
     () =>
       buildDividendForecast(
-        namedHoldings,
+        holdings,
         dividends.map((d) => ({ ...d, currency: d.currency ?? 'JPY' })),
-        new Date().getFullYear(),
+        currentYear,
         params
       ),
-    [namedHoldings, dividends, params]
+    [holdings, dividends, currentYear, params]
   );
 
   if (loading) {
@@ -143,7 +138,6 @@ export default function DividendForecast({ dividends }: { dividends: DividendRec
   const { firstForecastYear } = forecast;
   const lastYear = firstForecastYear + params.years - 1;
   const taxLabel = params.afterTax ? '税引き後' : '税引き前';
-  const usdJpy = holdings.find((h) => h.usd_jpy !== null)?.usd_jpy;
   const kindOf = (y: { actual: number; forecast: number; year: number }) =>
     y.year < firstForecastYear ? '実績' : y.actual > 0 ? '実績+予測' : '予測';
 
@@ -216,137 +210,43 @@ export default function DividendForecast({ dividends }: { dividends: DividendRec
 
       {/* グラフ */}
       <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm">
-        <h2 className="text-base font-bold text-slate-800 mb-2">年ごとの配当({taxLabel})</h2>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 mb-3">
-          <LegendItem color={JP_COLOR} label="日本株" />
-          <LegendItem color={US_COLOR} label="米国株" />
-          <LegendItem color="#64748b" label="濃い色: 実績" />
-          <LegendItem color="#64748b" opacity={FORECAST_OPACITY} label="薄い色: 予測" />
-          {params.growth > 0 && (
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-5 border-t-2 border-dashed border-slate-700" />
-              増配なしの場合
-            </span>
-          )}
-        </div>
+        <h2 className="text-base font-bold text-slate-800 mb-4">年ごとの配当({taxLabel})</h2>
         <div className="h-80 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={forecast.years} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-              <CartesianGrid vertical={false} stroke="#e2e8f0" />
-              <XAxis dataKey="year" tick={{ fontSize: 11, fill: '#64748b' }} tickLine={false} minTickGap={12} />
-              <YAxis
-                tick={{ fontSize: 11, fill: '#64748b' }}
-                tickLine={false}
-                axisLine={false}
-                width={48}
-                tickFormatter={(v: number) => `${v / 10_000}万`}
-              />
+            <ComposedChart data={forecast.years} margin={{ top: 22, right: 16, bottom: 0, left: 8 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+              <XAxis dataKey="year" tick={{ fontSize: 10, fill: '#94a3b8' }} minTickGap={12} />
+              <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} width={48} tickFormatter={(v: number) => `${v / 10_000}万`} />
               <Tooltip
-                cursor={{ fill: '#f1f5f9' }}
-                content={({ active, payload }) => {
-                  const y = active ? (payload?.[0]?.payload as (typeof forecast.years)[number] | undefined) : undefined;
-                  if (!y) return null;
-                  return (
-                    <div className="bg-white rounded-xl border border-slate-200 shadow-sm px-3 py-2 text-xs text-slate-600 space-y-0.5">
-                      <div className="font-bold text-slate-900">
-                        {y.year}年({kindOf(y)}) {yen(Math.round(y.total))}
-                      </div>
-                      <div>日本株 {yen(Math.round(y.jp))}</div>
-                      <div>米国株 {yen(Math.round(y.us))}</div>
-                      {y.actual > 0 && y.forecast > 0 && <div>うち受取済み {yen(Math.round(y.actual))}</div>}
-                      {params.growth > 0 && y.flat !== undefined && <div>増配なしの場合 {yen(Math.round(y.flat))}</div>}
-                    </div>
-                  );
+                formatter={(val: number, name: string) => [yen(Math.round(val)), name]}
+                labelFormatter={(year: number) => {
+                  const y = forecast.years.find((v) => v.year === year);
+                  return y ? `${year}年(${kindOf(y)}) 合計 ${yen(Math.round(y.total))}` : `${year}年`;
                 }}
+                contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: 12 }}
               />
-              <Bar dataKey="jpActual" stackId="d" fill={JP_COLOR} maxBarSize={24} stroke="#fff" isAnimationActive={false} />
-              <Bar dataKey="usActual" stackId="d" fill={US_COLOR} maxBarSize={24} stroke="#fff" isAnimationActive={false} />
-              <Bar
-                dataKey="jpForecast"
-                stackId="d"
-                fill={JP_COLOR}
-                fillOpacity={FORECAST_OPACITY}
-                maxBarSize={24}
-                stroke="#fff"
-                isAnimationActive={false}
+              <Legend wrapperStyle={{ fontSize: 12 }} />
+              <ReferenceArea x1={currentYear} x2={lastYear} fill="#f1f5f9" fillOpacity={0.8} />
+              <ReferenceLine
+                x={currentYear}
+                stroke="#94a3b8"
+                label={{ value: '今年', position: 'top', fontSize: 10, fill: '#64748b' }}
               />
-              <Bar
-                dataKey="usForecast"
-                stackId="d"
-                fill={US_COLOR}
-                fillOpacity={FORECAST_OPACITY}
-                maxBarSize={24}
-                stroke="#fff"
-                isAnimationActive={false}
-              />
+              <Area type="monotone" dataKey="jp" name="日本株" stackId="1" stroke={JP_COLOR} fill={JP_COLOR} fillOpacity={0.35} />
+              <Area type="monotone" dataKey="us" name="米国株" stackId="1" stroke={US_COLOR} fill={US_COLOR} fillOpacity={0.35} />
               {params.growth > 0 && (
                 <Line
+                  type="monotone"
                   dataKey="flat"
-                  stroke="#334155"
-                  strokeWidth={2}
+                  name="増配なしの場合(合計)"
+                  stroke="#0f172a"
                   strokeDasharray="5 4"
+                  strokeWidth={1.5}
                   dot={false}
-                  activeDot={false}
-                  isAnimationActive={false}
                 />
               )}
             </ComposedChart>
           </ResponsiveContainer>
-        </div>
-        <ul className="mt-3 text-xs text-slate-500 space-y-1 list-disc pl-4">
-          <li>
-            {asOf?.replaceAll('-', '/')} 時点の保有銘柄と、直近1年の1株配当で計算しています
-            {usdJpy ? `(1ドル = ${usdJpy.toFixed(2)}円で固定)` : ''}。買い増し・売却・配当の再投資は入れていません。
-          </li>
-          <li>実績は受け取った時の株数での金額なので、買い増しで増えた分も含みます。</li>
-          {forecast.foreignTax > 0 && (
-            <li>
-              特定口座の米国株から引かれる米国の税金は年 約{yen(Math.round(forecast.foreignTax))}
-              。確定申告の外国税額控除の対象になりますが、戻る額には限度があるため、手取りには入れていません。
-            </li>
-          )}
-        </ul>
-      </div>
-
-      {/* 銘柄別 */}
-      <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm">
-        <h2 className="text-base font-bold text-slate-800">銘柄別の年間配当</h2>
-        <p className="text-xs text-slate-500 mt-1 mb-3">
-          年間配当と取得額利回りは{taxLabel}、1株配当は税引き前です。
-        </p>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm min-w-[600px] tabular-nums">
-            <thead>
-              <tr className="text-xs text-slate-500 border-b border-slate-200 whitespace-nowrap">
-                <th className="text-left font-semibold pb-2">銘柄</th>
-                <th className="text-right font-semibold pb-2 pl-3">年間配当</th>
-                <th className="text-right font-semibold pb-2 pl-3">取得額利回り</th>
-                <th className="text-right font-semibold pb-2 pl-3">1株配当(年)</th>
-                <th className="text-right font-semibold pb-2 pl-3">株数</th>
-                <th className="text-right font-semibold pb-2 pl-3">取得額</th>
-              </tr>
-            </thead>
-            <tbody>
-              {forecast.stocks.map((s) => (
-                <tr key={s.ticker_code} className="border-b border-slate-100 last:border-0">
-                  <td className="py-2 font-semibold text-slate-700">
-                    <div className="w-28 sm:w-auto">
-                      {s.ticker_name} <span className="text-xs font-normal text-slate-400">{s.ticker_code}</span>
-                    </div>
-                  </td>
-                  <td className="py-2 pl-3 text-right font-bold">{yen(Math.round(s.annual))}</td>
-                  <td className="py-2 pl-3 text-right">{pct(s.yieldOnCost)}</td>
-                  <td className="py-2 pl-3 text-right">
-                    {s.currency === 'USD'
-                      ? `$${s.dividendPerShare.toFixed(3)}`
-                      : `¥${Number(s.dividendPerShare.toFixed(2)).toLocaleString()}`}
-                  </td>
-                  <td className="py-2 pl-3 text-right">{s.shares.toLocaleString()}</td>
-                  <td className="py-2 pl-3 text-right text-slate-600">{yen(Math.round(s.acquisition))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
       </div>
     </div>
