@@ -24,6 +24,7 @@ import { supabase } from '@/lib/supabase';
 import { DividendRecord } from '@/types/database';
 import StockList from '@/components/StockList';
 import DividendImport from '@/components/DividendImport';
+import DividendForecast from '@/components/DividendForecast';
 
 const COLORS = [
   '#4a68c4', '#e0654f', '#2f9e6b', '#c08f17', '#a3b3e6',
@@ -32,7 +33,7 @@ const COLORS = [
 ];
 
 export default function DashboardPage() {
-  const [activeTab, setActiveTab] = useState<'dividend' | 'stocks' | 'import'>('dividend');
+  const [activeTab, setActiveTab] = useState<'dividend' | 'forecast' | 'stocks' | 'import'>('dividend');
 
   // Data states
   const [dividends, setDividends] = useState<DividendRecord[]>([]);
@@ -45,9 +46,9 @@ export default function DashboardPage() {
   const [selectedStock, setSelectedStock] = useState<string>('すべて');
 
   // Load all data
-  // 配当タブが表示されるたびに再取得する(銘柄タブでの変更を反映するため)
+  // 配当タブ・配当推移タブが表示されるたびに再取得する(銘柄タブでの変更を反映するため)
   useEffect(() => {
-    if (activeTab !== 'dividend') return;
+    if (activeTab !== 'dividend' && activeTab !== 'forecast') return;
     async function fetchData() {
       try {
         // 1. Dividend records with joined stocks
@@ -307,6 +308,16 @@ export default function DashboardPage() {
           }`}
         >
           <span>配当金ダッシュボード</span>
+        </button>
+        <button
+          onClick={() => setActiveTab('forecast')}
+          className={`px-3 sm:px-5 py-3 text-sm font-semibold border-b-2 transition flex-shrink-0 flex items-center gap-2 ${
+            activeTab === 'forecast'
+              ? 'border-blue-600 text-blue-600'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <span>配当推移</span>
         </button>
         <button
           onClick={() => setActiveTab('stocks')}
@@ -687,6 +698,9 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
+
+      {/* DIVIDEND FORECAST */}
+      {activeTab === 'forecast' && <DividendForecast dividends={dividends} />}
 
       {/* ========================================================= */}
       {/* TAB 2: STOCK LIST */}
