@@ -372,25 +372,25 @@ export default function BudgetPage() {
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={poolTrend} margin={{ top: 16, right: 16, left: 0, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid-soft)" />
                       <XAxis
                         dataKey="label"
                         tick={{ fontSize: 12 }}
                         tickLine={false}
-                        axisLine={{ stroke: '#e2e8f0' }}
+                        axisLine={{ stroke: 'var(--chart-grid)' }}
                       />
                       <YAxis
                         tickFormatter={(val) => `¥${(val / 10000).toLocaleString()}万`}
                         tick={{ fontSize: 12 }}
                         tickLine={false}
-                        axisLine={{ stroke: '#e2e8f0' }}
+                        axisLine={{ stroke: 'var(--chart-grid)' }}
                         width={64}
                       />
                       <Tooltip
                         formatter={(val: number) => [yen(val), '累計プール金']}
                         contentStyle={{
                           borderRadius: '12px',
-                          border: '1px solid #e2e8f0',
+                          border: '1px solid var(--chart-grid)',
                           boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
                         }}
                       />
@@ -405,7 +405,7 @@ export default function BudgetPage() {
                       <Line
                         type="monotone"
                         dataKey="poolTotal"
-                        stroke="#4a68c4"
+                        stroke="var(--chart-blue)"
                         strokeWidth={2}
                         dot={<PoolTrendDot />}
                         activeDot={{ r: 6 }}
@@ -636,7 +636,7 @@ export default function BudgetPage() {
               {trendModalLabel && (() => {
                 const label = trendModalLabel;
                 const idx = TREND_CARD_LABELS.indexOf(label);
-                const color = ['#4a68c4', '#2f9e6b', '#c08f17', '#9b7bd4'][idx] ?? '#4a68c4';
+                const color = ['var(--chart-blue)', '#2f9e6b', '#c08f17', '#9b7bd4'][idx] ?? 'var(--chart-blue)';
                 const median = cardTrend.medians[label];
                 return (
                   <div
@@ -665,25 +665,25 @@ export default function BudgetPage() {
                       <div className="h-64 w-full">
                         <ResponsiveContainer width="100%" height="100%">
                           <LineChart data={cardTrend.points} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                            <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid-soft)" />
                             <XAxis
                               dataKey="month"
                               tick={{ fontSize: 12 }}
                               tickLine={false}
-                              axisLine={{ stroke: '#e2e8f0' }}
+                              axisLine={{ stroke: 'var(--chart-grid)' }}
                             />
                             <YAxis
                               tickFormatter={(val) => `¥${(val / 10000).toLocaleString()}万`}
                               tick={{ fontSize: 12 }}
                               tickLine={false}
-                              axisLine={{ stroke: '#e2e8f0' }}
+                              axisLine={{ stroke: 'var(--chart-grid)' }}
                               width={64}
                             />
                             <Tooltip
                               formatter={(val: number) => [yen(val), label]}
                               contentStyle={{
                                 borderRadius: '12px',
-                                border: '1px solid #e2e8f0',
+                                border: '1px solid var(--chart-grid)',
                                 boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
                               }}
                             />
@@ -726,9 +726,9 @@ function PoolTrendDot(props: any) {
     return (
       <g>
         <circle cx={cx} cy={cy} r={9} fill="#e0554a" fillOpacity={0.15} />
-        <circle cx={cx} cy={cy} r={5} fill="#e0554a" stroke="#fff" strokeWidth={2} />
+        <circle cx={cx} cy={cy} r={5} fill="#e0554a" stroke="var(--chart-surface)" strokeWidth={2} />
       </g>
     );
   }
-  return <circle cx={cx} cy={cy} r={3} fill="#4a68c4" />;
+  return <circle cx={cx} cy={cy} r={3} fill="var(--chart-blue)" />;
 }

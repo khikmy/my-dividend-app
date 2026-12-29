@@ -3,8 +3,48 @@
 @tailwind utilities;
 
 :root {
-  --background: #f6f7fb;
-  --foreground: #0f172a;
+  color-scheme: dark;
+  --background: #0f172a;
+  --foreground: #e2e8f0;
+  --focus: #93a8e8;
+
+  /* グラフの色。SVG の属性には Tailwind のクラスが効かないので、ここで持つ */
+  --chart-grid: #3b4a61;
+  --chart-grid-soft: #334155;
+  --chart-axis: #4f5f77;
+  --chart-label: #9aa8bd;
+  --chart-ink: #e2e8f0;
+  --chart-surface: #1e293b; /* カードの地の色(棒や点のふちどり) */
+  --chart-forecast: rgb(71 85 105 / 0.4); /* 予測の期間の背景 */
+  --chart-blue: #7d97e6;
+  --chart-indigo: #8a8fcb;
+  --chart-teal: #4c9c9c;
+}
+
+/* 背景を指定していない入力欄が、ブラウザ標準の灰色にならないようにする */
+@layer base {
+  input,
+  select,
+  textarea {
+    background-color: theme('backgroundColor.white');
+  }
+}
+
+/* recharts が既定で付ける色(白い吹き出し、灰色の文字など)をダークに合わせる */
+.recharts-default-tooltip {
+  background-color: #0f172a !important;
+}
+.recharts-tooltip-item {
+  color: #cbd5e1 !important;
+}
+.recharts-text[fill='#666'] {
+  fill: var(--chart-label);
+}
+.recharts-rectangle.recharts-tooltip-cursor {
+  fill: rgb(148 163 184 / 0.12);
+}
+.recharts-sector[stroke='#fff'] {
+  stroke: var(--chart-surface);
 }
 
 body {
@@ -15,7 +55,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid #4a68c4;
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 

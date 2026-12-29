@@ -27,9 +27,9 @@ import DividendImport from '@/components/DividendImport';
 import DividendForecast from '@/components/DividendForecast';
 
 const COLORS = [
-  '#4a68c4', '#e0654f', '#2f9e6b', '#c08f17', '#a3b3e6',
+  'var(--chart-blue)', '#e0654f', '#2f9e6b', '#c08f17', '#a3b3e6',
   '#9b7bd4', '#4f9aa0', '#a0693a', '#6b7f3a', '#d98a7a',
-  '#5b5f97', '#8d958f', '#2d6a6a', '#b0a15a'
+  'var(--chart-indigo)', '#8d958f', 'var(--chart-teal)', '#b0a15a'
 ];
 
 export default function DashboardPage() {
@@ -433,18 +433,18 @@ export default function DashboardPage() {
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={monthlyThreeYearData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                  <XAxis dataKey="month" tickLine={false} axisLine={{ stroke: '#e2e8f0' }} textAnchor="middle" />
+                  <XAxis dataKey="month" tickLine={false} axisLine={{ stroke: 'var(--chart-grid)' }} textAnchor="middle" />
                   <YAxis
                     tickFormatter={(val) => `¥${val.toLocaleString()}`}
                   width={80}
                     tickLine={false}
-                    axisLine={{ stroke: '#e2e8f0' }}
+                    axisLine={{ stroke: 'var(--chart-grid)' }}
                   />
                   <Tooltip
                     formatter={(val: number, name: string) => [`¥ ${val.toLocaleString()}`, name]}
                     contentStyle={{
                       borderRadius: '12px',
-                      border: '1px solid #e2e8f0',
+                      border: '1px solid var(--chart-grid)',
                       boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
                     }}
                   />
@@ -454,7 +454,7 @@ export default function DashboardPage() {
                       key={y}
                       dataKey={`y${y}`}
                       name={`${y}年`}
-                      fill={['#cbd5e1', '#a3b3e6', '#4a68c4'][i]}
+                      fill={['#cbd5e1', '#a3b3e6', 'var(--chart-blue)'][i]}
                       radius={[4, 4, 0, 0]}
                     />
                   ))}
@@ -476,19 +476,19 @@ export default function DashboardPage() {
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={cumulativeChartData} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                  <XAxis dataKey="month" tickLine={false} axisLine={{ stroke: '#e2e8f0' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid-soft)" />
+                  <XAxis dataKey="month" tickLine={false} axisLine={{ stroke: 'var(--chart-grid)' }} />
                   <YAxis
                     tickFormatter={(val) => `¥${val.toLocaleString()}`}
                     width={80}
                     tickLine={false}
-                    axisLine={{ stroke: '#e2e8f0' }}
+                    axisLine={{ stroke: 'var(--chart-grid)' }}
                   />
                   <Tooltip
                     formatter={(val: number, name: string) => [`¥ ${val.toLocaleString()}`, name]}
                     contentStyle={{
                       borderRadius: '12px',
-                      border: '1px solid #e2e8f0',
+                      border: '1px solid var(--chart-grid)',
                       boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
                     }}
                   />
@@ -499,7 +499,7 @@ export default function DashboardPage() {
                       type="monotone"
                       dataKey={`y${y}`}
                       name={`${y}年`}
-                      stroke={['#cbd5e1', '#a3b3e6', '#4a68c4'][i]}
+                      stroke={['#cbd5e1', '#a3b3e6', 'var(--chart-blue)'][i]}
                       strokeWidth={i === 2 ? 3 : 2}
                       dot={{ r: 3 }}
                       connectNulls={false}
@@ -547,7 +547,7 @@ export default function DashboardPage() {
                           }}
                           contentStyle={{
                             borderRadius: '12px',
-                            border: '1px solid #e2e8f0',
+                            border: '1px solid var(--chart-grid)',
                           }}
                         />
                       </PieChart>
